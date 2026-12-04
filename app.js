@@ -276,6 +276,160 @@
     return `${base}-${Date.now().toString(36).slice(-4)}`;
   }
 
+  function formatIsoDate(year, month, day) {
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  function computeHMinus2Date(expiryMonth, expiryYear) {
+    let rMonth = expiryMonth - 2;
+    let rYear = expiryYear;
+    if (rMonth <= 0) {
+      rMonth += 12;
+      rYear -= 1;
+    }
+    return {
+      month: rMonth,
+      year: rYear,
+      iso: formatIsoDate(rYear, rMonth, 1),
+      label: `1 ${MONTHS_SHORT[rMonth - 1]} ${rYear}`
+    };
+  }
+
+  function getAllReminders() {
+    const list = CALENDAR_REMINDERS.map((r) => ({ ...r, isCustom: false }));
+    const coveredItemIds = new Set(CALENDAR_REMINDERS.flatMap((r) => r.itemIds));
+
+    state.items.forEach((item) => {
+      if (!coveredItemIds.has(item.id)) {
+        const h2 = computeHMinus2Date(item.expiryMonth, item.expiryYear);
+        list.push({
+          id: `rem-custom-${item.id}`,
+          title: item.name,
+          reminderDate: h2.label,
+          reminderIso: h2.iso,
+          timeLabel: '09:00 WIB (H-2 Bulan)',
+          targetExpiryLabel: formatMonthYear(item.expiryMonth, item.expiryYear),
+          itemIds: [item.id],
+          description: `Pengingat pengadaan / penggantian ${item.name} (${item.qtyPerVessel} ${item.unit}/kapal) untuk seluruh ${state.vessels.length} kapal armada.`,
+          calendarUrl: item.customCalendarUrl || '',
+          isCustom: true
+        });
+      }
+    });
+
+    return list.sort((a, b) => a.reminderIso.localeCompare(b.reminderIso));
+  }
+
+  // --- RFC 5545 Apple Calendar (.ics) Generator ---
+  function escapeIcsText(text) {
+    return String(text || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/\r\n|\r|\n/g, '\\n')
+      .replace(/,/g, '\\,')
+      .replace(/;/g, '\\;');
+  }
+
+  function formatUtcTimestamp(date = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return (
+      date.getUTCFullYear() +
+      pad(date.getUTCMonth() + 1) +
+      pad(date.getUTCDate()) +
+      'T' +
+      pad(date.getUTCHours()) +
+      pad(date.getUTCMinutes()) +
+      pad(date.getUTCSeconds()) +
+      'Z'
+    );
+  }
+
+  function buildIcsContent(reminders) {
+    const dtstamp = formatUtcTimestamp(new Date());
+    const vesselNames = state.vessels.map((v) => v.name).join(', ');
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Dashboard LSA Tugboat (< 250 GT)//ID',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'X-WR-CALNAME:Pengingat LSA Tugboat (< 250 GT)',
+      'X-WR-TIMEZONE:Asia/Jakarta',
+      'BEGIN:VTIMEZONE',
+      'TZID:Asia/Jakarta',
+      'X-LIC-LOCATION:Asia/Jakarta',
+      'BEGIN:STANDARD',
+      'TZOFFSETFROM:+0700',
+      'TZOFFSETTO:+0700',
+      'TZNAME:WIB',
+      'DTSTART:19700101T000000',
+      'END:STANDARD',
+      'END:VTIMEZONE'
+    ];
+
+    reminders.forEach((rem) => {
+      const coveredItems = rem.itemIds.map(getItemById).filter(Boolean);
+      const totalUnits = coveredItems.reduce((sum, item) => sum + getItemFleetSummary(item).totalQty, 0);
+      const itemsDetail = coveredItems
+        .map((i) => `- ${i.name}: ${i.qtyPerVessel} ${i.unit}/kapal (Total ${getItemFleetSummary(i).totalQty} ${i.unit})`)
+        .join('\n');
+
+      const ymd = rem.reminderIso.replace(/-/g, '');
+      const descParts = [
+        rem.description,
+        '',
+        `Target Expired: ${rem.targetExpiryLabel}`,
+        `Total Kebutuhan Armada (${state.vessels.length} kapal): ${totalUnits} unit`,
+        itemsDetail ? `Rincian Item:\n${itemsDetail}` : '',
+        `Daftar Kapal: ${vesselNames}`,
+        rem.calendarUrl ? `Tautan Google Calendar: ${rem.calendarUrl}` : ''
+      ].filter(Boolean).join('\n');
+
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${rem.id}@lsa-tugboat-dashboard`,
+        `DTSTAMP:${dtstamp}`,
+        `DTSTART;TZID=Asia/Jakarta:${ymd}T090000`,
+        `DTEND;TZID=Asia/Jakarta:${ymd}T100000`,
+        `SUMMARY:${escapeIcsText(`[LSA Tugboat] Pengingat ${rem.title} (H-2 Bulan)`)}`,
+        `DESCRIPTION:${escapeIcsText(descParts)}`,
+        `CATEGORIES:LSA,Keselamatan,Tugboat`,
+        ...(rem.calendarUrl ? [`URL:${rem.calendarUrl}`] : []),
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escapeIcsText(`Pengingat H-2 Bulan: Penggantian ${rem.title} (Expired ${rem.targetExpiryLabel})`)}`,
+        'TRIGGER:PT0M',
+        'END:VALARM',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${escapeIcsText(`Besok jadwal pengingat penggantian ${rem.title} (Expired ${rem.targetExpiryLabel})`)}`,
+        'TRIGGER:-P1D',
+        'END:VALARM',
+        'END:VEVENT'
+      );
+    });
+
+    lines.push('END:VCALENDAR', '');
+    return lines.join('\r\n');
+  }
+
+  function downloadIcsFile(reminders, filename) {
+    if (!reminders || reminders.length === 0) {
+      showToast('Tidak ada jadwal pengingat untuk diunduh.');
+      return;
+    }
+    const content = buildIcsContent(reminders);
+    const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast(`File ${filename} terunduh — klik file tersebut untuk membukanya di Apple Calendar Mac.`);
+  }
+
   // --- Data Lookups ---
   function getReminderForItem(item) {
     if (!item) return null;
@@ -434,9 +588,12 @@
   function syncDynamicCounters() {
     const vCount = state.vessels.length;
     const iCount = state.items.length;
+    const rCount = getAllReminders().length;
 
     document.getElementById('navVesselCount').textContent = String(vCount);
     document.getElementById('navItemCount').textContent = String(iCount);
+    document.getElementById('navReminderCount').textContent = String(rCount);
+    document.getElementById('reminderHeroBadge').textContent = `${rCount} Event Jadwal`;
     document.getElementById('fleetSubtitleCount').textContent = String(vCount);
     document.getElementById('quickVesselTitle').textContent = `Status Cepat ${vCount} Tugboat`;
     document.getElementById('matrixCardTitle').innerHTML = `Matriks Inventaris LSA &mdash; ${vCount} Tugboat (&lt; 250 GT)`;
@@ -523,8 +680,8 @@
       },
       {
         label: 'Pengingat Calendar',
-        value: `${CALENDAR_REMINDERS.length} Event`,
-        sub: 'Notifikasi otomatis H-2 bulan (09:00 WIB)',
+        value: `${getAllReminders().length} Event`,
+        sub: 'Google Calendar & Apple Calendar (.ics) H-2 bln',
         accent: '#2563eb',
         bg: 'rgba(37, 99, 235, 0.12)',
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
@@ -861,8 +1018,9 @@
 
   function renderPengingat() {
     const container = document.getElementById('remindersTimeline');
+    const allReminders = getAllReminders();
 
-    container.innerHTML = CALENDAR_REMINDERS.map((rem, idx) => {
+    container.innerHTML = allReminders.map((rem, idx) => {
       const coveredItems = rem.itemIds.map(getItemById).filter(Boolean);
       const totalUnits = coveredItems.reduce((sum, item) => sum + getItemFleetSummary(item).totalQty, 0);
 
@@ -890,7 +1048,7 @@
       return `
         <article class="reminder-card">
           <div class="reminder-date-box">
-            <div class="reminder-date-tag">Event #${idx + 1}</div>
+            <div class="reminder-date-tag">${rem.isCustom ? 'Item Baru' : `Event #${idx + 1}`}</div>
             <div class="reminder-date-main">${escapeHtml(rem.reminderDate)}</div>
             <div class="reminder-date-time">${escapeHtml(rem.timeLabel)}</div>
           </div>
@@ -903,19 +1061,27 @@
             <p class="reminder-desc">${escapeHtml(rem.description)}</p>
             <div class="reminder-items-tags">
               <span class="item-chip">Target Expired: <strong>${escapeHtml(rem.targetExpiryLabel)}</strong></span>
-              <span class="item-chip">Total Armada: <strong>${totalUnits} pcs</strong> (${state.vessels.length} kapal)</span>
+              <span class="item-chip">Total Armada: <strong>${totalUnits} unit</strong> (${state.vessels.length} kapal)</span>
               ${coveredItems.map((i) => `<span class="item-chip">${escapeHtml(i.name)} (${i.qtyPerVessel}/kapal)</span>`).join('')}
             </div>
           </div>
 
           <div class="reminder-actions">
-            <a class="btn btn-primary" href="${rem.calendarUrl}" target="_blank" rel="noopener noreferrer">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              Buka Google Calendar
-            </a>
-            <button class="btn btn-outline btn-sm" data-copy-url="${rem.calendarUrl}">
-              Salin Tautan Event
+            ${rem.calendarUrl ? `
+              <a class="btn btn-primary" href="${escapeHtml(rem.calendarUrl)}" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                Buka Google Calendar
+              </a>
+            ` : ''}
+            <button class="btn ${rem.calendarUrl ? 'btn-outline' : 'btn-primary'} btn-sm" data-download-ics="${escapeHtml(rem.id)}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Apple Calendar (.ics)
             </button>
+            ${rem.calendarUrl ? `
+              <button class="btn btn-ghost btn-sm" data-copy-url="${escapeHtml(rem.calendarUrl)}">
+                Salin Tautan Event
+              </button>
+            ` : ''}
           </div>
         </article>
       `;
@@ -1279,6 +1445,17 @@
         return;
       }
 
+      const downloadIcsBtn = e.target.closest('[data-download-ics]');
+      if (downloadIcsBtn) {
+        const remId = downloadIcsBtn.dataset.downloadIcs;
+        const rem = getAllReminders().find((r) => r.id === remId);
+        if (rem) {
+          const safeSlug = rem.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+          downloadIcsFile([rem], `pengingat-lsa-${safeSlug}.ics`);
+        }
+        return;
+      }
+
       const copyUrlBtn = e.target.closest('[data-copy-url]');
       if (copyUrlBtn) {
         const url = copyUrlBtn.dataset.copyUrl;
@@ -1316,6 +1493,9 @@
 
     // Topbar actions
     document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+    document.getElementById('downloadAllIcsBtn').addEventListener('click', () => {
+      downloadIcsFile(getAllReminders(), 'pengingat-lsa-tugboat-semua.ics');
+    });
     document.getElementById('printReportBtn').addEventListener('click', () => window.print());
     document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
     document.getElementById('resetDataBtn').addEventListener('click', () => {

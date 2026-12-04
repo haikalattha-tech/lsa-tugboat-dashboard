@@ -10,7 +10,7 @@ Website statis untuk pemantauan inventaris dan masa berlaku peralatan keselamata
 - **Tambah & Kelola Peralatan LSA**: Tambah item keselamatan baru (nama, kategori, qty/kapal, satuan, masa berlaku, spesifikasi, dan tautan Google Calendar opsional) serta hapus atau perbarui massal seluruh armada.
 - **Pembaruan Data Lokal & Backup JSON**: Edit qty dan masa berlaku per kapal (tersimpan otomatis di `localStorage`), lengkapi dengan fitur **Backup JSON** & **Impor JSON** untuk membagikan pembaruan data ke perangkat lain, serta tombol reset ke data standar.
 - **Katalog 8 Item LSA**: Rekap kebutuhan per kapal, total kebutuhan armada (`× 10 kapal`), status dinamis, dan akses langsung ke event pengingat terkait.
-- **Tab Jadwal Pengingat**: Tautan langsung ke 5 event Google Calendar (H-2 bulan, 09:00 WIB) tanpa duplikasi event.
+- **Tab Jadwal Pengingat (Google Calendar & Apple Calendar `.ics`)**: Tautan langsung ke 5 event Google Calendar (H-2 bulan, 09:00 WIB) tanpa duplikasi event, serta tombol **Unduh ke Apple Calendar (`.ics`)** untuk semua event maupun per item (termasuk item LSA baru yang ditambahkan, lengkap dengan alarm notifikasi macOS/iOS).
 - **Ekspor CSV, Cetak Laporan & Mode Gelap**: Unduh laporan inventaris ke format CSV (kompatibel Microsoft Excel), cetak laporan rapi, serta toggle tema terang/gelap.
 
 ## Data Armada (10 Tugboat < 250 GT)

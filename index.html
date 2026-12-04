@@ -79,7 +79,7 @@
             <path d="M16 14h.01"></path>
           </svg>
           <span>Jadwal Pengingat</span>
-          <span class="nav-badge accent">5</span>
+          <span class="nav-badge accent" id="navReminderCount">5</span>
         </button>
       </nav>
 
@@ -318,14 +318,24 @@
               </svg>
             </div>
             <div class="reminder-hero-content">
-              <h2>Jadwal Pengingat Google Calendar (H-2 Bulan &bull; 09:00 WIB)</h2>
+              <h2>Jadwal Pengingat Google Calendar &amp; Apple Calendar (H-2 Bulan &bull; 09:00 WIB)</h2>
               <p>
-                Seluruh 5 event pengingat telah terjadwal dan tertaut langsung ke Google Calendar.
-                Gunakan tautan di bawah untuk membuka detail agenda, menambahkan catatan pengadaan, atau memeriksa peserta notifikasi tanpa membuat ulang event.
+                Seluruh 5 event pengingat telah terjadwal di Google Calendar dan dapat langsung ditambahkan ke <strong>Apple Calendar (Mac / iPhone)</strong> melalui file <code>.ics</code> (termasuk pengingat H-2 bulan otomatis untuk item LSA baru yang Anda tambahkan).
               </p>
             </div>
-            <div class="reminder-hero-badge">
-              <span class="status-pill safe">5 Event Terhubung</span>
+            <div class="reminder-hero-actions">
+              <button class="btn btn-apple-cal" id="downloadAllIcsBtn" title="Unduh seluruh jadwal pengingat dalam format .ics untuk Apple Calendar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M12 14v4"/><path d="M10 16l2 2 2-2"/></svg>
+                Unduh Semua ke Apple Calendar (.ics)
+              </button>
+              <span class="status-pill safe" id="reminderHeroBadge">5 Event Terhubung</span>
+            </div>
+          </div>
+
+          <div class="mac-sync-tip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div>
+              <strong>Tips Apple Calendar di Mac:</strong> Klik tombol <strong>Apple Calendar (.ics)</strong> lalu buka file yang terunduh untuk memasukkan jadwal beserta notifikasi macOS (tepat 09:00 WIB &amp; H-1 hari). Jika akun Google Anda sudah terhubung di <em>System Settings &rarr; Internet Accounts &rarr; Google &rarr; Calendars</em>, 5 event Google Calendar otomatis tersinkronisasi 2 arah.
             </div>
           </div>
 

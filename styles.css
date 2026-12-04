@@ -1296,6 +1296,62 @@ a:hover {
   max-width: 760px;
 }
 
+.reminder-hero-content p code {
+  background: rgba(255, 255, 255, 0.14);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: #e0f2fe;
+}
+
+.reminder-hero-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.btn-apple-cal {
+  background: #ffffff;
+  color: #0c1b2e;
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.btn-apple-cal:hover {
+  background: #e0f2fe;
+  color: #0c1b2e;
+  border-color: #7dd3fc;
+}
+
+.mac-sync-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 13px 16px;
+  margin-bottom: 18px;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.mac-sync-tip svg {
+  width: 19px;
+  height: 19px;
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.mac-sync-tip strong {
+  color: var(--text-primary);
+}
+
 .reminders-timeline {
   display: flex;
   flex-direction: column;
