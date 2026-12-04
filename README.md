@@ -6,7 +6,9 @@ Website statis untuk pemantauan inventaris dan masa berlaku peralatan keselamata
 
 - **Ringkasan Eksekutif**: KPI armada, total unit LSA (`270 pcs`), deteksi otomatis item kedaluwarsa/kritis (≤ 2 bulan), lini masa masa berlaku, distribusi kategori, dan status cepat 10 tugboat.
 - **Matriks Armada (10 × 8)**: Tampilan tabel matriks dan kartu per kapal dengan pencarian nama tugboat, filter kategori (`Pyrotechnics`, `HRU`, `Elektronik`), serta filter status.
-- **Pembaruan Data Lokal**: Edit masa berlaku per kapal maupun pembaruan massal seluruh 10 kapal sekaligus (tersimpan otomatis di `localStorage` dengan tombol reset ke data standar).
+- **Tambah & Kelola Kapal**: Tambah kapal tugboat baru (nama, seri, GT) maupun hapus kapal dari armada, dengan inisialisasi otomatis seluruh daftar LSA aktif.
+- **Tambah & Kelola Peralatan LSA**: Tambah item keselamatan baru (nama, kategori, qty/kapal, satuan, masa berlaku, spesifikasi, dan tautan Google Calendar opsional) serta hapus atau perbarui massal seluruh armada.
+- **Pembaruan Data Lokal & Backup JSON**: Edit qty dan masa berlaku per kapal (tersimpan otomatis di `localStorage`), lengkapi dengan fitur **Backup JSON** & **Impor JSON** untuk membagikan pembaruan data ke perangkat lain, serta tombol reset ke data standar.
 - **Katalog 8 Item LSA**: Rekap kebutuhan per kapal, total kebutuhan armada (`× 10 kapal`), status dinamis, dan akses langsung ke event pengingat terkait.
 - **Tab Jadwal Pengingat**: Tautan langsung ke 5 event Google Calendar (H-2 bulan, 09:00 WIB) tanpa duplikasi event.
 - **Ekspor CSV, Cetak Laporan & Mode Gelap**: Unduh laporan inventaris ke format CSV (kompatibel Microsoft Excel), cetak laporan rapi, serta toggle tema terang/gelap.
@@ -67,6 +69,15 @@ python3 -m http.server 8080
 
 Lalu buka `http://localhost:8080` di browser.
 
-## Deploy ke Netlify
+## Publikasi Online (Agar Bisa Diakses Orang Lain via Internet)
 
-Repositori ini sudah dilengkapi `netlify.toml` (`publish = "."`), sehingga dapat langsung dihubungkan ke Netlify dari GitHub tanpa perintah build tambahan.
+### Opsi 1: Deploy ke Netlify (Direkomendasikan)
+Repositori ini sudah dilengkapi `netlify.toml` (`publish = "."`), sehingga dapat langsung dihubungkan ke Netlify dari GitHub tanpa perintah build tambahan:
+1. Buka [app.netlify.com](https://app.netlify.com) → **Add new project** → **Import an existing project**.
+2. Pilih **GitHub** dan pilih repositori `lsa-tugboat-dashboard`.
+3. Klik **Deploy** — dalam ~30 detik situs aktif dengan URL publik HTTPS (`https://*.netlify.app`).
+
+### Opsi 2: Aktifkan GitHub Pages
+1. Buka tab **Settings → Pages** di repositori GitHub Anda.
+2. Pada bagian **Build and deployment**, pilih **Source: Deploy from a branch**, lalu pilih branch `main` dan folder `/ (root)`.
+3. Klik **Save** — dashboard dapat diakses publik melalui `https://<username>.github.io/lsa-tugboat-dashboard/`.

@@ -1,12 +1,14 @@
 /**
  * Dashboard Peralatan Keselamatan (LSA) Armada Tugboat (< 250 GT)
- * Data: 10 Tugboat, 8 Item LSA, 5 Event Pengingat Google Calendar (H-2 bulan, 09:00 WIB)
+ * Mendukung manajemen armada (tambah/hapus kapal), katalog peralatan LSA (tambah/hapus/edit massal),
+ * penyesuaian qty & expired per kapal, backup/impor JSON, ekspor CSV, dan 5 tautan Google Calendar (H-2 bulan, 09:00 WIB).
  */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'lsa_tugboat_dashboard_v1';
+  const STORAGE_KEY = 'lsa_tugboat_dashboard_v2';
+  const LEGACY_STORAGE_KEY = 'lsa_tugboat_dashboard_v1';
   const THEME_KEY = 'lsa_tugboat_theme_v1';
 
   const MONTHS_ID = [
@@ -19,8 +21,17 @@
     'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
   ];
 
+  const CATEGORY_META = {
+    Pyrotechnics: { label: 'Pyrotechnics (Isyarat & LTA)', color: '#f59e0b' },
+    HRU: { label: 'Hydrostatic Release Unit (HRU)', color: '#0284c7' },
+    Elektronik: { label: 'Distress Elektronik (EPIRB & SART)', color: '#10b981' },
+    'Apung & Evakuasi': { label: 'Peralatan Apung & Evakuasi', color: '#8b5cf6' },
+    'Pemadam & Medis': { label: 'Pemadam & Keselamatan Medis', color: '#ef4444' },
+    Lainnya: { label: 'Peralatan Keselamatan Lainnya', color: '#64748b' }
+  };
+
   // Canonical 10 Tugboat (< 250 GT)
-  const VESSELS = [
+  const DEFAULT_VESSELS = [
     { id: 'tb-patria-4', name: 'TB Patria 4', series: 'Patria Series', gt: '< 250 GT' },
     { id: 'tb-patria-8', name: 'TB Patria 8', series: 'Patria Series', gt: '< 250 GT' },
     { id: 'tb-patria-16', name: 'TB Patria 16', series: 'Patria Series', gt: '< 250 GT' },
@@ -43,7 +54,7 @@
       timeLabel: '09:00 WIB (H-2 Bulan)',
       targetExpiryLabel: 'Agustus 2026',
       itemIds: ['hru-epirb'],
-      description: 'Pengingat pengadaan dan penggantian Hydrostatic Release Unit (HRU) untuk EPIRB seluruh 10 armada tugboat.',
+      description: 'Pengingat pengadaan dan penggantian Hydrostatic Release Unit (HRU) untuk EPIRB armada tugboat.',
       calendarUrl: 'https://www.google.com/calendar/event?eid=b2RhZDduc2lrb29hY3BkczQ5Y2RsdHZtMWsgaGFpa2FsYXR0aGFAbQ'
     },
     {
@@ -54,7 +65,7 @@
       timeLabel: '09:00 WIB (H-2 Bulan)',
       targetExpiryLabel: 'September 2026',
       itemIds: ['line-throwing', 'smoke-signal', 'red-hand-flare', 'rocket-parachute'],
-      description: 'Pengingat penggantian paket pyrotechnics (Line Throwing, Smoke Signal, Red Hand Flare, dan Rocket Parachute) untuk 10 tugboat.',
+      description: 'Pengingat penggantian paket pyrotechnics (Line Throwing, Smoke Signal, Red Hand Flare, dan Rocket Parachute).',
       calendarUrl: 'https://www.google.com/calendar/event?eid=NnA1OGg0a2VvZTY4ZnBnZmtxNmJ2MXBrZW8gaGFpa2FsYXR0aGFAbQ'
     },
     {
@@ -65,7 +76,7 @@
       timeLabel: '09:00 WIB (H-2 Bulan)',
       targetExpiryLabel: 'Desember 2028',
       itemIds: ['sart'],
-      description: 'Pengingat penggantian baterai / unit Search and Rescue Radar Transponder (SART) pada seluruh 10 tugboat.',
+      description: 'Pengingat penggantian baterai / unit Search and Rescue Radar Transponder (SART) pada armada tugboat.',
       calendarUrl: 'https://www.google.com/calendar/event?eid=NWc4ODJjNmJlcnRxaHJxZXRldHUwM3VmdTQgaGFpa2FsYXR0aGFAbQ'
     },
     {
@@ -76,7 +87,7 @@
       timeLabel: '09:00 WIB (H-2 Bulan)',
       targetExpiryLabel: 'Januari 2029',
       itemIds: ['hru-liferaft'],
-      description: 'Pengingat penggantian Hydrostatic Release Unit (HRU) Liferaft (2 pcs/kapal) untuk seluruh 10 tugboat.',
+      description: 'Pengingat penggantian Hydrostatic Release Unit (HRU) Liferaft (2 pcs/kapal) pada armada tugboat.',
       calendarUrl: 'https://www.google.com/calendar/event?eid=N21ndHBhaThxMmVsa2FtMmJlamljbmZjNXMgaGFpa2FsYXR0aGFAbQ'
     },
     {
@@ -87,7 +98,7 @@
       timeLabel: '09:00 WIB (H-2 Bulan)',
       targetExpiryLabel: 'Agustus 2032',
       itemIds: ['epirb'],
-      description: 'Pengingat penggantian baterai / servis berkala Emergency Position-Indicating Radio Beacon (EPIRB) untuk 10 tugboat.',
+      description: 'Pengingat penggantian baterai / servis berkala Emergency Position-Indicating Radio Beacon (EPIRB).',
       calendarUrl: 'https://www.google.com/calendar/event?eid=cWcybDdzM25vNTlrYnBiMzQ2OXU4ZjZrYW8gaGFpa2FsYXR0aGFAbQ'
     }
   ];
@@ -184,6 +195,10 @@
     }
   ];
 
+  function cloneDefaults(arr) {
+    return arr.map((entry) => ({ ...entry }));
+  }
+
   // Application State
   let state = {
     activeTab: 'ringkasan',
@@ -191,39 +206,99 @@
     searchQuery: '',
     categoryFilter: 'all',
     statusFilter: 'all',
-    // overrides[vesselId][itemId] = { expiryMonth, expiryYear, note }
+    activeModalVesselId: null,
+    vessels: cloneDefaults(DEFAULT_VESSELS),
+    items: cloneDefaults(DEFAULT_LSA_ITEMS),
+    // overrides[vesselId][itemId] = { qtyPerVessel?, expiryMonth, expiryYear, note? }
     overrides: {}
   };
 
-  // --- Helpers ---
+  // --- Persistence ---
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && parsed.overrides) {
+        if (parsed && typeof parsed === 'object') {
+          if (Array.isArray(parsed.vessels) && parsed.vessels.length > 0) {
+            state.vessels = parsed.vessels;
+          }
+          if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+            state.items = parsed.items;
+          }
+          if (parsed.overrides && typeof parsed.overrides === 'object') {
+            state.overrides = parsed.overrides;
+          }
+          return;
+        }
+      }
+      // Migrate v1 overrides if present
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        const parsed = JSON.parse(legacy);
+        if (parsed && parsed.overrides) {
           state.overrides = parsed.overrides;
         }
       }
     } catch {
+      state.vessels = cloneDefaults(DEFAULT_VESSELS);
+      state.items = cloneDefaults(DEFAULT_LSA_ITEMS);
       state.overrides = {};
     }
   }
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ overrides: state.overrides }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        vessels: state.vessels,
+        items: state.items,
+        overrides: state.overrides
+      }));
     } catch {
       // Ignore storage quota errors
     }
   }
 
-  function getReminderById(reminderId) {
-    return CALENDAR_REMINDERS.find((r) => r.id === reminderId) || null;
+  function hasCustomChanges() {
+    if (Object.keys(state.overrides).length > 0) return true;
+    if (state.vessels.length !== DEFAULT_VESSELS.length) return true;
+    if (state.items.length !== DEFAULT_LSA_ITEMS.length) return true;
+    const sameVessels = state.vessels.every((v, i) => v.id === DEFAULT_VESSELS[i]?.id && v.name === DEFAULT_VESSELS[i]?.name);
+    const sameItems = state.items.every((it, i) => it.id === DEFAULT_LSA_ITEMS[i]?.id && it.name === DEFAULT_LSA_ITEMS[i]?.name);
+    return !sameVessels || !sameItems;
+  }
+
+  function slugify(str) {
+    const base = String(str)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'entry';
+    return `${base}-${Date.now().toString(36).slice(-4)}`;
+  }
+
+  // --- Data Lookups ---
+  function getReminderForItem(item) {
+    if (!item) return null;
+    if (item.reminderId) {
+      return CALENDAR_REMINDERS.find((r) => r.id === item.reminderId) || null;
+    }
+    if (item.customCalendarUrl) {
+      return {
+        id: `custom-${item.id}`,
+        title: item.name,
+        reminderDate: 'Tautan Kustom',
+        calendarUrl: item.customCalendarUrl
+      };
+    }
+    return null;
   }
 
   function getItemById(itemId) {
-    return DEFAULT_LSA_ITEMS.find((i) => i.id === itemId) || null;
+    return state.items.find((i) => i.id === itemId) || null;
+  }
+
+  function getVesselById(vesselId) {
+    return state.vessels.find((v) => v.id === vesselId) || null;
   }
 
   function getVesselRecord(vesselId, itemId) {
@@ -231,6 +306,7 @@
     const custom = state.overrides?.[vesselId]?.[itemId];
     return {
       ...base,
+      qtyPerVessel: custom?.qtyPerVessel ?? base.qtyPerVessel,
       expiryMonth: custom?.expiryMonth ?? base.expiryMonth,
       expiryYear: custom?.expiryYear ?? base.expiryYear,
       note: custom?.note ?? ''
@@ -238,7 +314,6 @@
   }
 
   function getExpiryDateObj(month, year) {
-    // Valid through the last day of the stamped expiry month
     return new Date(year, month, 0, 23, 59, 59);
   }
 
@@ -304,7 +379,7 @@
   }
 
   function getItemFleetSummary(item) {
-    const records = VESSELS.map((v) => {
+    const records = state.vessels.map((v) => {
       const rec = getVesselRecord(v.id, item.id);
       return {
         vessel: v,
@@ -313,15 +388,20 @@
       };
     });
 
+    const totalQty = records.reduce((sum, r) => sum + r.rec.qtyPerVessel, 0);
     const uniqueDates = [...new Set(records.map((r) => `${r.rec.expiryMonth}-${r.rec.expiryYear}`))];
-    const earliest = [...records].sort((a, b) => a.status.diffDays - b.status.diffDays)[0];
-    const worstCode = getWorstStatusCode(records.map((r) => r.status.code));
+    const earliest = records.length > 0
+      ? [...records].sort((a, b) => a.status.diffDays - b.status.diffDays)[0]
+      : { rec: item, status: getStatusInfo(item.expiryMonth, item.expiryYear) };
+    const worstCode = records.length > 0
+      ? getWorstStatusCode(records.map((r) => r.status.code))
+      : getStatusInfo(item.expiryMonth, item.expiryYear).code;
 
     return {
       item,
       records,
-      totalQty: item.qtyPerVessel * VESSELS.length,
-      isUniform: uniqueDates.length === 1,
+      totalQty,
+      isUniform: uniqueDates.length <= 1,
       earliest,
       worstCode
     };
@@ -347,10 +427,34 @@
       el.style.transform = 'translateY(8px)';
       el.style.transition = 'all 0.2s ease';
       setTimeout(() => el.remove(), 220);
-    }, 2800);
+    }, 3000);
   }
 
   // --- Rendering ---
+  function syncDynamicCounters() {
+    const vCount = state.vessels.length;
+    const iCount = state.items.length;
+
+    document.getElementById('navVesselCount').textContent = String(vCount);
+    document.getElementById('navItemCount').textContent = String(iCount);
+    document.getElementById('fleetSubtitleCount').textContent = String(vCount);
+    document.getElementById('quickVesselTitle').textContent = `Status Cepat ${vCount} Tugboat`;
+    document.getElementById('matrixCardTitle').innerHTML = `Matriks Inventaris LSA &mdash; ${vCount} Tugboat (&lt; 250 GT)`;
+    document.getElementById('viewMatrixBtn').innerHTML = `Matriks ${vCount}&times;${iCount}`;
+    document.getElementById('catalogCardTitle').innerHTML = `Katalog Standar ${iCount} Item LSA (&lt; 250 GT)`;
+    document.getElementById('catalogTotalColHead').textContent = `Total ${vCount} Kapal`;
+
+    // Sync category filter options dynamically
+    const catSelect = document.getElementById('categoryFilter');
+    const currentCat = state.categoryFilter;
+    const activeCategories = [...new Set(state.items.map((i) => i.category))];
+    catSelect.innerHTML = `<option value="all">Semua Kategori</option>` + activeCategories
+      .map((cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`)
+      .join('');
+    catSelect.value = activeCategories.includes(currentCat) ? currentCat : 'all';
+    state.categoryFilter = catSelect.value;
+  }
+
   function renderDateHeader() {
     const now = new Date();
     const formatted = `${now.getDate()} ${MONTHS_ID[now.getMonth()]} ${now.getFullYear()}`;
@@ -359,8 +463,8 @@
 
   function renderRingkasan() {
     const allCells = [];
-    VESSELS.forEach((v) => {
-      DEFAULT_LSA_ITEMS.forEach((item) => {
+    state.vessels.forEach((v) => {
+      state.items.forEach((item) => {
         const rec = getVesselRecord(v.id, item.id);
         allCells.push({
           vessel: v,
@@ -370,8 +474,8 @@
       });
     });
 
-    const totalUnits = DEFAULT_LSA_ITEMS.reduce((sum, i) => sum + i.qtyPerVessel * VESSELS.length, 0);
-    const unitsPerVessel = DEFAULT_LSA_ITEMS.reduce((sum, i) => sum + i.qtyPerVessel, 0);
+    const totalUnits = allCells.reduce((sum, c) => sum + c.rec.qtyPerVessel, 0);
+    const unitsPerVessel = state.items.reduce((sum, i) => sum + i.qtyPerVessel, 0);
 
     const expiredCells = allCells.filter((c) => c.status.code === 'expired');
     const criticalCells = allCells.filter((c) => c.status.code === 'critical');
@@ -380,11 +484,21 @@
     const urgentUnits = [...expiredCells, ...criticalCells].reduce((sum, c) => sum + c.rec.qtyPerVessel, 0);
     const urgentItemTypes = new Set([...expiredCells, ...criticalCells].map((c) => c.rec.name));
 
+    // Summarize vessel series dynamically
+    const seriesCounts = {};
+    state.vessels.forEach((v) => {
+      seriesCounts[v.series] = (seriesCounts[v.series] || 0) + 1;
+    });
+    const seriesSummary = Object.entries(seriesCounts)
+      .slice(0, 3)
+      .map(([name, cnt]) => `${cnt} ${name}`)
+      .join(' & ');
+
     const kpiData = [
       {
         label: 'Total Armada',
-        value: `${VESSELS.length} Kapal`,
-        sub: '9 TB Patria Series & 1 TB Brahma 2 (< 250 GT)',
+        value: `${state.vessels.length} Kapal`,
+        sub: seriesSummary || 'Belum ada kapal terdaftar',
         accent: '#0284c7',
         bg: 'rgba(2, 132, 199, 0.12)',
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/></svg>'
@@ -392,7 +506,7 @@
       {
         label: 'Total Unit LSA',
         value: `${totalUnits} pcs`,
-        sub: `${DEFAULT_LSA_ITEMS.length} item standar (${unitsPerVessel} pcs/kapal)`,
+        sub: `${state.items.length} jenis item (${unitsPerVessel} standar/kapal)`,
         accent: '#059669',
         bg: 'rgba(5, 150, 105, 0.12)',
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"/><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"/><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"/><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"/></svg>'
@@ -424,7 +538,7 @@
           <span class="kpi-icon">${k.icon}</span>
         </div>
         <div class="kpi-value">${k.value}</div>
-        <div class="kpi-sub">${k.sub}</div>
+        <div class="kpi-sub">${escapeHtml(k.sub)}</div>
       </div>
     `).join('');
 
@@ -455,8 +569,8 @@
       alertBanner.hidden = true;
     }
 
-    // Expiry Timeline List (8 items sorted by earliest expiry)
-    const summaries = DEFAULT_LSA_ITEMS
+    // Expiry Timeline List
+    const summaries = state.items
       .map(getItemFleetSummary)
       .sort((a, b) => a.earliest.status.diffDays - b.earliest.status.diffDays);
 
@@ -465,95 +579,102 @@
       365 * 6
     );
 
-    document.getElementById('expiryTimelineList').innerHTML = summaries.map((s) => {
-      const { item, totalQty, earliest, isUniform, worstCode } = s;
-      const reminder = getReminderById(item.reminderId);
-      const st = earliest.status;
-      const pct = st.diffDays <= 0
-        ? 100
-        : Math.max(8, Math.min(100, Math.round((st.diffDays / maxHorizonDays) * 100)));
+    document.getElementById('expiryTimelineList').innerHTML = summaries.length === 0
+      ? '<div class="empty-state">Belum ada item LSA. Klik <strong>+ Tambah LSA</strong> untuk menambahkan peralatan.</div>'
+      : summaries.map((s) => {
+          const { item, totalQty, earliest, isUniform, worstCode } = s;
+          const reminder = getReminderForItem(item);
+          const st = earliest.status;
+          const pct = st.diffDays <= 0
+            ? 100
+            : Math.max(8, Math.min(100, Math.round((st.diffDays / maxHorizonDays) * 100)));
 
-      const expLabel = isUniform
-        ? formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear)
-        : `Mulai ${formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear)} (bervariasi)`;
+          const expLabel = isUniform
+            ? formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear)
+            : `Mulai ${formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear)} (bervariasi)`;
 
-      return `
-        <div class="timeline-item">
-          <div class="timeline-item-top">
-            <div class="timeline-item-name">
-              <span>${escapeHtml(item.name)}</span>
-              <span class="cat-tag">${escapeHtml(item.category)}</span>
+          return `
+            <div class="timeline-item">
+              <div class="timeline-item-top">
+                <div class="timeline-item-name">
+                  <span>${escapeHtml(item.name)}</span>
+                  <span class="cat-tag">${escapeHtml(item.category)}</span>
+                </div>
+                <span class="status-pill ${worstCode}">${escapeHtml(st.label)} &bull; ${escapeHtml(st.countdownText)}</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill ${worstCode}" style="width: ${pct}%"></div>
+              </div>
+              <div class="timeline-item-meta">
+                <span><strong>${item.qtyPerVessel} ${escapeHtml(item.unit)}/kapal</strong> &bull; Total <strong>${totalQty} ${escapeHtml(item.unit)}</strong></span>
+                <span>Expired: <strong class="mono">${escapeHtml(expLabel)}</strong></span>
+                ${reminder ? `
+                  <a class="gcal-link" href="${escapeHtml(reminder.calendarUrl)}" target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    ${escapeHtml(reminder.reminderDate)} ↗
+                  </a>
+                ` : ''}
+              </div>
             </div>
-            <span class="status-pill ${worstCode}">${escapeHtml(st.label)} &bull; ${escapeHtml(st.countdownText)}</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill ${worstCode}" style="width: ${pct}%"></div>
-          </div>
-          <div class="timeline-item-meta">
-            <span><strong>${item.qtyPerVessel} ${item.unit}/kapal</strong> &bull; Total <strong>${totalQty} ${item.unit}</strong></span>
-            <span>Expired: <strong class="mono">${escapeHtml(expLabel)}</strong></span>
-            ${reminder ? `
-              <a class="gcal-link" href="${reminder.calendarUrl}" target="_blank" rel="noopener noreferrer">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                H-2: ${escapeHtml(reminder.reminderDate)} ↗
-              </a>
-            ` : ''}
-          </div>
-        </div>
-      `;
-    }).join('');
+          `;
+        }).join('');
 
-    // Category Breakdown
-    const categories = [
-      { key: 'Pyrotechnics', label: 'Pyrotechnics (Isyarat & LTA)', color: '#f59e0b' },
-      { key: 'HRU', label: 'Hydrostatic Release Unit (HRU)', color: '#0284c7' },
-      { key: 'Elektronik', label: 'Distress Elektronik (EPIRB & SART)', color: '#10b981' }
-    ];
+    // Category Breakdown (dynamic across all active categories)
+    document.getElementById('categoryBreakdownSubtitle').textContent =
+      `Komposisi ${unitsPerVessel} standar/kapal (${totalUnits} total unit armada)`;
 
-    document.getElementById('categoryBreakdown').innerHTML = categories.map((cat) => {
-      const items = DEFAULT_LSA_ITEMS.filter((i) => i.category === cat.key);
-      const perVessel = items.reduce((sum, i) => sum + i.qtyPerVessel, 0);
-      const fleetTotal = perVessel * VESSELS.length;
-      const pct = ((fleetTotal / totalUnits) * 100).toFixed(1);
+    const activeCatKeys = [...new Set(state.items.map((i) => i.category))];
+    document.getElementById('categoryBreakdown').innerHTML = activeCatKeys.map((catKey) => {
+      const meta = CATEGORY_META[catKey] || { label: catKey, color: '#6366f1' };
+      const catItems = state.items.filter((i) => i.category === catKey);
+      const perVessel = catItems.reduce((sum, i) => sum + i.qtyPerVessel, 0);
+      const fleetTotal = catItems.reduce((sum, i) => sum + getItemFleetSummary(i).totalQty, 0);
+      const pct = totalUnits > 0 ? ((fleetTotal / totalUnits) * 100).toFixed(1) : '0.0';
       return `
         <div class="cat-row">
           <div class="cat-row-head">
-            <span class="cat-row-title">${escapeHtml(cat.label)}</span>
-            <span class="cat-row-stats">${perVessel}/kapal &bull; ${fleetTotal} pcs (${pct}%)</span>
+            <span class="cat-row-title">${escapeHtml(meta.label)}</span>
+            <span class="cat-row-stats">${perVessel}/kapal &bull; ${fleetTotal} unit (${pct}%)</span>
           </div>
           <div class="cat-bar-track">
-            <div class="cat-bar-fill" style="width:${pct}%;background:${cat.color}"></div>
+            <div class="cat-bar-fill" style="width:${pct}%;background:${meta.color}"></div>
           </div>
         </div>
       `;
     }).join('');
 
     // Vessel Quick Status Grid
-    document.getElementById('vesselQuickGrid').innerHTML = VESSELS.map((v) => {
-      const statuses = DEFAULT_LSA_ITEMS.map((item) => {
-        const rec = getVesselRecord(v.id, item.id);
-        return getStatusInfo(rec.expiryMonth, rec.expiryYear).code;
-      });
-      const worst = getWorstStatusCode(statuses);
-      const urgentCount = statuses.filter((c) => c === 'expired' || c === 'critical').length;
-      const subText = urgentCount > 0 ? `${urgentCount} item butuh tindakan` : 'Semua item terpantau';
+    document.getElementById('vesselQuickGrid').innerHTML = state.vessels.length === 0
+      ? '<div class="empty-state">Belum ada kapal terdaftar.</div>'
+      : state.vessels.map((v) => {
+          const statuses = state.items.map((item) => {
+            const rec = getVesselRecord(v.id, item.id);
+            return getStatusInfo(rec.expiryMonth, rec.expiryYear).code;
+          });
+          const worst = getWorstStatusCode(statuses);
+          const urgentCount = statuses.filter((c) => c === 'expired' || c === 'critical').length;
+          const subText = urgentCount > 0 ? `${urgentCount} item butuh tindakan` : 'Semua item terpantau';
 
-      return `
-        <button class="vessel-chip" data-open-vessel="${v.id}">
-          <div>
-            <div class="vessel-chip-name">${escapeHtml(v.name)}</div>
-            <div class="vessel-chip-sub">${escapeHtml(subText)}</div>
-          </div>
-          <span class="dot ${worst}" title="Status: ${worst}"></span>
-        </button>
-      `;
-    }).join('');
+          return `
+            <button class="vessel-chip" data-open-vessel="${escapeHtml(v.id)}">
+              <div>
+                <div class="vessel-chip-name">${escapeHtml(v.name)}</div>
+                <div class="vessel-chip-sub">${escapeHtml(subText)}</div>
+              </div>
+              <span class="dot ${worst}" title="Status: ${worst}"></span>
+            </button>
+          `;
+        }).join('');
   }
 
   function getFilteredVesselsAndItems() {
     const q = state.searchQuery.trim().toLowerCase();
-    const vessels = VESSELS.filter((v) => !q || v.name.toLowerCase().includes(q) || v.series.toLowerCase().includes(q));
-    const items = DEFAULT_LSA_ITEMS.filter((item) => state.categoryFilter === 'all' || item.category === state.categoryFilter);
+    const vessels = state.vessels.filter(
+      (v) => !q || v.name.toLowerCase().includes(q) || v.series.toLowerCase().includes(q) || v.gt.toLowerCase().includes(q)
+    );
+    const items = state.items.filter(
+      (item) => state.categoryFilter === 'all' || item.category === state.categoryFilter
+    );
     return { vessels, items };
   }
 
@@ -576,7 +697,6 @@
       return;
     }
 
-    // Filter rows by status if statusFilter is set
     const visibleVessels = vessels.filter((v) => {
       if (state.statusFilter === 'all') return true;
       return items.some((item) => {
@@ -596,7 +716,7 @@
       const headCols = items.map((i) => `
         <th>
           <div>${escapeHtml(i.name)}</div>
-          <div style="font-weight:500;font-size:0.68rem;color:var(--text-muted);text-transform:none">${i.qtyPerVessel} ${i.unit}/kapal</div>
+          <div style="font-weight:500;font-size:0.68rem;color:var(--text-muted);text-transform:none">${i.qtyPerVessel} ${escapeHtml(i.unit)}/kapal</div>
         </th>
       `).join('');
 
@@ -607,9 +727,9 @@
           const muted = state.statusFilter !== 'all' && st.code !== state.statusFilter;
           return `
             <td>
-              <button class="matrix-cell-btn ${st.code} ${muted ? 'cell-muted' : ''}" data-open-vessel="${v.id}" title="${escapeHtml(v.name)} - ${escapeHtml(item.name)}: ${escapeHtml(st.label)} (${escapeHtml(st.countdownText)})">
+              <button class="matrix-cell-btn ${st.code} ${muted ? 'cell-muted' : ''}" data-open-vessel="${escapeHtml(v.id)}" title="${escapeHtml(v.name)} - ${escapeHtml(item.name)}: ${escapeHtml(st.label)} (${escapeHtml(st.countdownText)})">
                 <span class="cell-exp">${escapeHtml(formatMonthYear(rec.expiryMonth, rec.expiryYear, true))}</span>
-                <span class="cell-qty">${rec.qtyPerVessel} ${rec.unit} &bull; ${escapeHtml(st.countdownText)}</span>
+                <span class="cell-qty">${rec.qtyPerVessel} ${escapeHtml(rec.unit)} &bull; ${escapeHtml(st.countdownText)}</span>
               </button>
             </td>
           `;
@@ -618,7 +738,7 @@
         return `
           <tr>
             <td class="sticky-col">
-              <button class="vessel-link-btn" data-open-vessel="${v.id}">
+              <button class="vessel-link-btn" data-open-vessel="${escapeHtml(v.id)}">
                 <strong>${escapeHtml(v.name)}</strong>
                 <span>${escapeHtml(v.gt)} &bull; ${escapeHtml(v.series)}</span>
               </button>
@@ -667,7 +787,7 @@
                     <h3 class="vessel-card-title">${escapeHtml(v.name)}</h3>
                     <span style="font-size:0.76rem;color:var(--text-muted)">${escapeHtml(v.gt)} &bull; ${escapeHtml(v.series)}</span>
                   </div>
-                  <button class="btn btn-sm btn-outline" data-open-vessel="${v.id}">Detail &amp; Edit</button>
+                  <button class="btn btn-sm btn-outline" data-open-vessel="${escapeHtml(v.id)}">Detail &amp; Edit</button>
                 </div>
                 <div class="vessel-card-items">${itemRows}</div>
               </div>
@@ -685,9 +805,9 @@
     let sumPerVessel = 0;
     let sumFleet = 0;
 
-    tbody.innerHTML = DEFAULT_LSA_ITEMS.map((item) => {
+    tbody.innerHTML = state.items.map((item) => {
       const summary = getItemFleetSummary(item);
-      const reminder = getReminderById(item.reminderId);
+      const reminder = getReminderForItem(item);
       const st = summary.earliest.status;
 
       sumPerVessel += item.qtyPerVessel;
@@ -701,11 +821,11 @@
         <tr>
           <td>
             <div style="font-weight:700;color:var(--text-primary)">${escapeHtml(item.name)}</div>
-            <div style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(item.spec)}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(item.spec || 'Peralatan keselamatan armada')}</div>
           </td>
           <td><span class="cat-tag">${escapeHtml(item.category)}</span></td>
-          <td class="num">${item.qtyPerVessel} ${item.unit}</td>
-          <td class="num"><strong>${summary.totalQty} ${item.unit}</strong></td>
+          <td class="num">${item.qtyPerVessel} ${escapeHtml(item.unit)}</td>
+          <td class="num"><strong>${summary.totalQty} ${escapeHtml(item.unit)}</strong></td>
           <td>
             <div class="mono" style="font-weight:600">${escapeHtml(expText)}</div>
             <div style="font-size:0.74rem;color:var(--text-muted)">${escapeHtml(st.countdownText)}</div>
@@ -713,14 +833,17 @@
           <td><span class="status-pill ${summary.worstCode}">${escapeHtml(st.label)}</span></td>
           <td>
             ${reminder ? `
-              <a class="gcal-link" href="${reminder.calendarUrl}" target="_blank" rel="noopener noreferrer">
+              <a class="gcal-link" href="${escapeHtml(reminder.calendarUrl)}" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 ${escapeHtml(reminder.reminderDate)} ↗
               </a>
-            ` : '-'}
+            ` : '<span style="color:var(--text-muted);font-size:0.78rem">&mdash;</span>'}
           </td>
           <td>
-            <button class="btn btn-sm btn-outline" data-bulk-edit="${item.id}">Perbarui Massal</button>
+            <div class="table-actions-wrap">
+              <button class="btn btn-sm btn-outline" data-bulk-edit="${escapeHtml(item.id)}">Perbarui Massal</button>
+              <button class="btn btn-sm btn-danger-outline" data-delete-item="${escapeHtml(item.id)}" title="Hapus item LSA ini">Hapus</button>
+            </div>
           </td>
         </tr>
       `;
@@ -728,10 +851,10 @@
 
     tfoot.innerHTML = `
       <tr>
-        <td colspan="2">Total Keseluruhan (8 Item LSA &times; 10 Tugboat)</td>
-        <td class="num">${sumPerVessel} pcs</td>
-        <td class="num">${sumFleet} pcs</td>
-        <td colspan="4" style="font-weight:500;color:var(--text-muted);font-size:0.78rem">Standar operasional Tugboat &lt; 250 GT</td>
+        <td colspan="2">Total Keseluruhan (${state.items.length} Item LSA &times; ${state.vessels.length} Kapal)</td>
+        <td class="num">${sumPerVessel} unit</td>
+        <td class="num">${sumFleet} unit</td>
+        <td colspan="4" style="font-weight:500;color:var(--text-muted);font-size:0.78rem">Standar operasional armada Tugboat (&lt; 250 GT)</td>
       </tr>
     `;
   }
@@ -741,9 +864,8 @@
 
     container.innerHTML = CALENDAR_REMINDERS.map((rem, idx) => {
       const coveredItems = rem.itemIds.map(getItemById).filter(Boolean);
-      const totalUnits = coveredItems.reduce((sum, item) => sum + item.qtyPerVessel * VESSELS.length, 0);
+      const totalUnits = coveredItems.reduce((sum, item) => sum + getItemFleetSummary(item).totalQty, 0);
 
-      // Compute status relative to reminder date
       const remDateObj = new Date(`${rem.reminderIso}T09:00:00+07:00`);
       const now = new Date();
       const diffDays = Math.ceil((remDateObj.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
@@ -781,7 +903,7 @@
             <p class="reminder-desc">${escapeHtml(rem.description)}</p>
             <div class="reminder-items-tags">
               <span class="item-chip">Target Expired: <strong>${escapeHtml(rem.targetExpiryLabel)}</strong></span>
-              <span class="item-chip">Total Armada: <strong>${totalUnits} pcs</strong> (10 kapal)</span>
+              <span class="item-chip">Total Armada: <strong>${totalUnits} pcs</strong> (${state.vessels.length} kapal)</span>
               ${coveredItems.map((i) => `<span class="item-chip">${escapeHtml(i.name)} (${i.qtyPerVessel}/kapal)</span>`).join('')}
             </div>
           </div>
@@ -801,6 +923,7 @@
   }
 
   function renderAll() {
+    syncDynamicCounters();
     renderDateHeader();
     renderRingkasan();
     renderArmada();
@@ -809,10 +932,17 @@
   }
 
   // --- Modals ---
+  function populateMonthSelect(selectEl, selectedMonth) {
+    selectEl.innerHTML = MONTHS_ID.map((m, i) =>
+      `<option value="${i + 1}" ${i + 1 === selectedMonth ? 'selected' : ''}>${m}</option>`
+    ).join('');
+  }
+
   function openVesselModal(vesselId) {
-    const vessel = VESSELS.find((v) => v.id === vesselId);
+    const vessel = getVesselById(vesselId);
     if (!vessel) return;
 
+    state.activeModalVesselId = vessel.id;
     document.getElementById('vesselModalTitle').textContent = `${vessel.name} (${vessel.gt})`;
     const body = document.getElementById('vesselModalBody');
 
@@ -822,20 +952,23 @@
 
     body.innerHTML = `
       <p class="form-hint">
-        Perubahan tanggal kedaluwarsa di bawah ini disimpan otomatis di browser (per kapal) tanpa mengubah kapal lain.
+        Perubahan qty dan tanggal kedaluwarsa di bawah ini disimpan otomatis di browser (khusus untuk <strong>${escapeHtml(vessel.name)}</strong>).
       </p>
       <div class="vessel-edit-list">
-        ${DEFAULT_LSA_ITEMS.map((item) => {
+        ${state.items.map((item) => {
           const rec = getVesselRecord(vessel.id, item.id);
           const st = getStatusInfo(rec.expiryMonth, rec.expiryYear);
-          const rem = getReminderById(item.reminderId);
+          const rem = getReminderForItem(item);
           return `
-            <div class="vessel-edit-row" data-vessel-id="${vessel.id}" data-item-id="${item.id}">
+            <div class="vessel-edit-row" data-vessel-id="${escapeHtml(vessel.id)}" data-item-id="${escapeHtml(item.id)}">
               <div>
                 <div style="font-weight:700;font-size:0.88rem">${escapeHtml(item.name)}</div>
-                <div style="font-size:0.74rem;color:var(--text-muted)">${escapeHtml(item.category)} &bull; ${rem ? `<a href="${rem.calendarUrl}" target="_blank" rel="noopener noreferrer">Pengingat ${escapeHtml(rem.reminderDate)} ↗</a>` : ''}</div>
+                <div style="font-size:0.74rem;color:var(--text-muted)">${escapeHtml(item.category)}${rem ? ` &bull; <a href="${escapeHtml(rem.calendarUrl)}" target="_blank" rel="noopener noreferrer">Pengingat ${escapeHtml(rem.reminderDate)} ↗</a>` : ''}</div>
               </div>
-              <div class="mono" style="font-size:0.82rem;font-weight:600">${rec.qtyPerVessel} ${rec.unit}</div>
+              <div class="qty-edit-group">
+                <input type="number" class="inline-qty" data-field="qty" min="0" max="999" value="${rec.qtyPerVessel}" aria-label="Qty ${escapeHtml(item.name)}" />
+                <span>${escapeHtml(rec.unit)}</span>
+              </div>
               <div class="date-edit-group">
                 <select class="inline-select" data-field="month" aria-label="Bulan expired ${escapeHtml(item.name)}">
                   ${monthOptions(rec.expiryMonth)}
@@ -858,7 +991,34 @@
   }
 
   function closeVesselModal() {
+    state.activeModalVesselId = null;
     document.getElementById('vesselModal').hidden = true;
+  }
+
+  function openAddVesselModal() {
+    document.getElementById('addVesselForm').reset();
+    document.getElementById('newVesselSeries').value = 'Patria Series';
+    document.getElementById('newVesselGt').value = '< 250 GT';
+    document.getElementById('addVesselModal').hidden = false;
+    setTimeout(() => document.getElementById('newVesselName').focus(), 40);
+  }
+
+  function closeAddVesselModal() {
+    document.getElementById('addVesselModal').hidden = true;
+  }
+
+  function openAddItemModal() {
+    document.getElementById('addItemForm').reset();
+    const now = new Date();
+    populateMonthSelect(document.getElementById('newItemMonth'), now.getMonth() + 1);
+    document.getElementById('newItemYear').value = now.getFullYear() + 2;
+    document.getElementById('newItemQty').value = 1;
+    document.getElementById('addItemModal').hidden = false;
+    setTimeout(() => document.getElementById('newItemName').focus(), 40);
+  }
+
+  function closeAddItemModal() {
+    document.getElementById('addItemModal').hidden = true;
   }
 
   function openBulkModal(itemId) {
@@ -869,11 +1029,11 @@
     document.getElementById('bulkItemId').value = item.id;
     document.getElementById('bulkModalTitle').textContent = `Perbarui Massal: ${item.name}`;
     document.getElementById('bulkItemDesc').textContent =
-      `Pembaruan ini akan menerapkan masa berlaku baru untuk ${item.name} (${item.qtyPerVessel} ${item.unit}/kapal, total ${summary.totalQty} ${item.unit}) pada seluruh 10 tugboat sekaligus.`;
+      `Pembaruan ini akan menerapkan masa berlaku baru untuk ${item.name} (${item.qtyPerVessel} ${item.unit}/kapal, total ${summary.totalQty} ${item.unit}) pada seluruh ${state.vessels.length} kapal sekaligus.`;
+    document.getElementById('bulkSubmitBtn').textContent = `Terapkan ke ${state.vessels.length} Kapal`;
 
     const monthSelect = document.getElementById('bulkMonthSelect');
-    monthSelect.innerHTML = MONTHS_ID.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
-    monthSelect.value = String(summary.earliest.rec.expiryMonth);
+    populateMonthSelect(monthSelect, summary.earliest.rec.expiryMonth);
     document.getElementById('bulkYearInput').value = summary.earliest.rec.expiryYear;
     document.getElementById('bulkNoteInput').value = '';
 
@@ -915,7 +1075,6 @@
     closeMobileSidebar();
   }
 
-  // --- Mobile Sidebar ---
   function openMobileSidebar() {
     document.getElementById('sidebar').classList.add('open');
     document.getElementById('sidebarBackdrop').classList.add('open');
@@ -926,18 +1085,19 @@
     document.getElementById('sidebarBackdrop').classList.remove('open');
   }
 
-  // --- Export CSV ---
+  // --- Export CSV & Backup/Import JSON ---
   function exportCsv() {
-    const headers = ['Nama Kapal', 'Tipe', 'Item LSA', 'Kategori', 'Qty', 'Satuan', 'Expired', 'Status', 'Keterangan Waktu', 'Link Google Calendar'];
+    const headers = ['Nama Kapal', 'Seri', 'Tipe', 'Item LSA', 'Kategori', 'Qty', 'Satuan', 'Expired', 'Status', 'Keterangan Waktu', 'Link Google Calendar'];
     const rows = [headers];
 
-    VESSELS.forEach((v) => {
-      DEFAULT_LSA_ITEMS.forEach((item) => {
+    state.vessels.forEach((v) => {
+      state.items.forEach((item) => {
         const rec = getVesselRecord(v.id, item.id);
         const st = getStatusInfo(rec.expiryMonth, rec.expiryYear);
-        const rem = getReminderById(item.reminderId);
+        const rem = getReminderForItem(item);
         rows.push([
           v.name,
+          v.series,
           v.gt,
           item.name,
           item.category,
@@ -968,6 +1128,50 @@
     showToast('File CSV inventaris LSA berhasil diunduh.');
   }
 
+  function exportJsonBackup() {
+    const payload = {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      vessels: state.vessels,
+      items: state.items,
+      overrides: state.overrides
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `backup-lsa-tugboat-${dateStamp}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast('Backup JSON berhasil diunduh (bisa dibagikan/diimpor di perangkat lain).');
+  }
+
+  function importJsonBackup(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!Array.isArray(parsed.vessels) || !Array.isArray(parsed.items)) {
+          showToast('Format file backup JSON tidak valid.');
+          return;
+        }
+        state.vessels = parsed.vessels;
+        state.items = parsed.items;
+        state.overrides = parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {};
+        saveState();
+        renderAll();
+        showToast(`Data berhasil diimpor (${state.vessels.length} kapal, ${state.items.length} item LSA).`);
+      } catch {
+        showToast('Gagal membaca file JSON. Pastikan file backup valid.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
   // --- Theme ---
   function initTheme() {
     const saved = localStorage.getItem(THEME_KEY);
@@ -985,16 +1189,29 @@
 
   // --- Event Binding ---
   function bindEvents() {
-    // Sidebar tab buttons
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Global delegated clicks
+    // Topbar add buttons
+    document.getElementById('openAddVesselTopBtn').addEventListener('click', openAddVesselModal);
+    document.getElementById('openAddItemTopBtn').addEventListener('click', openAddItemModal);
+
+    // Delegated clicks
     document.addEventListener('click', (e) => {
       const gotoBtn = e.target.closest('[data-goto-tab]');
       if (gotoBtn) {
         switchTab(gotoBtn.dataset.gotoTab);
+        return;
+      }
+
+      if (e.target.closest('[data-open-add-vessel]')) {
+        openAddVesselModal();
+        return;
+      }
+
+      if (e.target.closest('[data-open-add-item]')) {
+        openAddItemModal();
         return;
       }
 
@@ -1010,27 +1227,55 @@
         return;
       }
 
+      const deleteItemBtn = e.target.closest('[data-delete-item]');
+      if (deleteItemBtn) {
+        const itemId = deleteItemBtn.dataset.deleteItem;
+        const item = getItemById(itemId);
+        if (!item) return;
+        if (state.items.length <= 1) {
+          showToast('Minimal harus ada 1 item LSA di katalog.');
+          return;
+        }
+        if (window.confirm(`Hapus peralatan "${item.name}" dari katalog dan seluruh kapal?`)) {
+          state.items = state.items.filter((i) => i.id !== itemId);
+          Object.keys(state.overrides).forEach((vId) => {
+            if (state.overrides[vId] && state.overrides[vId][itemId]) {
+              delete state.overrides[vId][itemId];
+            }
+          });
+          saveState();
+          renderAll();
+          showToast(`Item LSA "${item.name}" berhasil dihapus.`);
+        }
+        return;
+      }
+
       const saveRowBtn = e.target.closest('[data-save-row]');
       if (saveRowBtn) {
         const row = saveRowBtn.closest('.vessel-edit-row');
         const vesselId = row.dataset.vesselId;
         const itemId = row.dataset.itemId;
+        const qty = Number(row.querySelector('[data-field="qty"]').value);
         const month = Number(row.querySelector('[data-field="month"]').value);
         const year = Number(row.querySelector('[data-field="year"]').value);
 
+        if (Number.isNaN(qty) || qty < 0 || qty > 999) {
+          showToast('Masukkan jumlah qty yang valid (0–999).');
+          return;
+        }
         if (!month || !year || year < 2024 || year > 2045) {
-          showToast('Masukkan bulan dan tahun (2024-2045) yang valid.');
+          showToast('Masukkan bulan dan tahun (2024–2045) yang valid.');
           return;
         }
 
         if (!state.overrides[vesselId]) state.overrides[vesselId] = {};
-        state.overrides[vesselId][itemId] = { expiryMonth: month, expiryYear: year };
+        state.overrides[vesselId][itemId] = { qtyPerVessel: qty, expiryMonth: month, expiryYear: year };
         saveState();
         renderAll();
         openVesselModal(vesselId);
-        const vessel = VESSELS.find((v) => v.id === vesselId);
+        const vessel = getVesselById(vesselId);
         const item = getItemById(itemId);
-        showToast(`${item.name} pada ${vessel.name} diperbarui ke ${formatMonthYear(month, year)}.`);
+        showToast(`${item.name} pada ${vessel.name} diperbarui (${qty} ${item.unit}, exp ${formatMonthYear(month, year)}).`);
         return;
       }
 
@@ -1074,16 +1319,114 @@
     document.getElementById('printReportBtn').addEventListener('click', () => window.print());
     document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
     document.getElementById('resetDataBtn').addEventListener('click', () => {
-      if (Object.keys(state.overrides).length === 0) {
-        showToast('Data sudah menggunakan data standar awal.');
+      if (!hasCustomChanges()) {
+        showToast('Data sudah menggunakan data standar awal (10 kapal, 8 item LSA).');
         return;
       }
-      if (window.confirm('Reset seluruh perubahan tanggal expired lokal kembali ke data standar awal?')) {
+      if (window.confirm('Reset seluruh penambahan kapal, item LSA, dan perubahan tanggal lokal kembali ke data standar awal (10 kapal & 8 item)?')) {
+        state.vessels = cloneDefaults(DEFAULT_VESSELS);
+        state.items = cloneDefaults(DEFAULT_LSA_ITEMS);
         state.overrides = {};
         saveState();
         renderAll();
         showToast('Data berhasil dikembalikan ke standar awal.');
       }
+    });
+
+    // Sidebar Backup / Import JSON
+    document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
+    document.getElementById('importJsonBtn').addEventListener('click', () => {
+      document.getElementById('importJsonInput').click();
+    });
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      importJsonBackup(file);
+      e.target.value = '';
+    });
+
+    // Delete vessel from vessel detail modal
+    document.getElementById('deleteVesselBtn').addEventListener('click', () => {
+      const vesselId = state.activeModalVesselId;
+      const vessel = getVesselById(vesselId);
+      if (!vessel) return;
+      if (state.vessels.length <= 1) {
+        showToast('Minimal harus ada 1 kapal di dalam armada.');
+        return;
+      }
+      if (window.confirm(`Hapus kapal "${vessel.name}" dari daftar armada?`)) {
+        state.vessels = state.vessels.filter((v) => v.id !== vesselId);
+        delete state.overrides[vesselId];
+        saveState();
+        closeVesselModal();
+        renderAll();
+        showToast(`Kapal "${vessel.name}" berhasil dihapus dari armada.`);
+      }
+    });
+
+    // Add Vessel Form Submit
+    document.getElementById('addVesselForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newVesselName').value.trim();
+      const series = document.getElementById('newVesselSeries').value.trim() || 'Armada Baru';
+      const gt = document.getElementById('newVesselGt').value.trim() || '< 250 GT';
+
+      if (!name) {
+        showToast('Nama kapal wajib diisi.');
+        return;
+      }
+      const duplicate = state.vessels.some((v) => v.name.toLowerCase() === name.toLowerCase());
+      if (duplicate) {
+        showToast(`Kapal "${name}" sudah ada di daftar armada.`);
+        return;
+      }
+
+      const newVessel = { id: slugify(name), name, series, gt };
+      state.vessels.push(newVessel);
+      saveState();
+      closeAddVesselModal();
+      renderAll();
+      showToast(`Kapal "${name}" berhasil ditambahkan ke armada (${state.vessels.length} kapal).`);
+    });
+
+    // Add LSA Item Form Submit
+    document.getElementById('addItemForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newItemName').value.trim();
+      const category = document.getElementById('newItemCategory').value;
+      const qtyPerVessel = Number(document.getElementById('newItemQty').value);
+      const unit = document.getElementById('newItemUnit').value;
+      const expiryMonth = Number(document.getElementById('newItemMonth').value);
+      const expiryYear = Number(document.getElementById('newItemYear').value);
+      const spec = document.getElementById('newItemSpec').value.trim() || `Peralatan keselamatan kategori ${category}`;
+      const customCalendarUrl = document.getElementById('newItemCalendarUrl').value.trim();
+
+      if (!name || !qtyPerVessel || qtyPerVessel < 1) {
+        showToast('Lengkapi nama peralatan dan jumlah qty minimal 1.');
+        return;
+      }
+      const duplicate = state.items.some((i) => i.name.toLowerCase() === name.toLowerCase());
+      if (duplicate) {
+        showToast(`Peralatan "${name}" sudah ada di katalog LSA.`);
+        return;
+      }
+
+      const newItem = {
+        id: slugify(name),
+        name,
+        category,
+        qtyPerVessel,
+        unit,
+        expiryMonth,
+        expiryYear,
+        spec,
+        ...(customCalendarUrl ? { customCalendarUrl } : {})
+      };
+
+      state.items.push(newItem);
+      saveState();
+      closeAddItemModal();
+      renderAll();
+      showToast(`Peralatan "${name}" (${qtyPerVessel} ${unit}/kapal) ditambahkan ke seluruh armada.`);
     });
 
     // Mobile sidebar controls
@@ -1096,6 +1439,18 @@
     document.getElementById('closeVesselModalFooter').addEventListener('click', closeVesselModal);
     document.getElementById('vesselModal').addEventListener('click', (e) => {
       if (e.target.id === 'vesselModal') closeVesselModal();
+    });
+
+    document.getElementById('closeAddVesselModal').addEventListener('click', closeAddVesselModal);
+    document.getElementById('cancelAddVesselModal').addEventListener('click', closeAddVesselModal);
+    document.getElementById('addVesselModal').addEventListener('click', (e) => {
+      if (e.target.id === 'addVesselModal') closeAddVesselModal();
+    });
+
+    document.getElementById('closeAddItemModal').addEventListener('click', closeAddItemModal);
+    document.getElementById('cancelAddItemModal').addEventListener('click', closeAddItemModal);
+    document.getElementById('addItemModal').addEventListener('click', (e) => {
+      if (e.target.id === 'addItemModal') closeAddItemModal();
     });
 
     document.getElementById('closeBulkModal').addEventListener('click', closeBulkModal);
@@ -1112,22 +1467,35 @@
       const year = Number(document.getElementById('bulkYearInput').value);
       const note = document.getElementById('bulkNoteInput').value.trim();
 
-      VESSELS.forEach((v) => {
+      const item = getItemById(itemId);
+      if (item) {
+        item.expiryMonth = month;
+        item.expiryYear = year;
+      }
+
+      state.vessels.forEach((v) => {
         if (!state.overrides[v.id]) state.overrides[v.id] = {};
-        state.overrides[v.id][itemId] = { expiryMonth: month, expiryYear: year, note };
+        const prevQty = state.overrides[v.id][itemId]?.qtyPerVessel;
+        state.overrides[v.id][itemId] = {
+          ...(prevQty !== undefined ? { qtyPerVessel: prevQty } : {}),
+          expiryMonth: month,
+          expiryYear: year,
+          note
+        };
       });
 
       saveState();
       renderAll();
       closeBulkModal();
-      const item = getItemById(itemId);
-      showToast(`${item.name} untuk 10 tugboat diperbarui ke ${formatMonthYear(month, year)}.`);
+      showToast(`${item.name} untuk ${state.vessels.length} kapal diperbarui ke ${formatMonthYear(month, year)}.`);
     });
 
     // Keyboard Escape to close modals
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeVesselModal();
+        closeAddVesselModal();
+        closeAddItemModal();
         closeBulkModal();
         closeMobileSidebar();
       }

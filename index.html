@@ -97,6 +97,17 @@
             <span class="meta-label">Alert H-2 Bln</span>
             <span class="meta-val">09:00 WIB</span>
           </div>
+          <div class="sidebar-backup-actions">
+            <button class="sidebar-mini-btn" id="exportJsonBtn" title="Unduh backup data kapal &amp; LSA (JSON)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Backup JSON
+            </button>
+            <button class="sidebar-mini-btn" id="importJsonBtn" title="Muat file backup JSON">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              Impor JSON
+            </button>
+            <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
+          </div>
         </div>
       </div>
     </aside>
@@ -114,12 +125,20 @@
           <div>
             <h1 class="page-title" id="pageTitle">Dashboard Keselamatan (LSA)</h1>
             <p class="page-subtitle">
-              Armada 10 Tugboat (&lt; 250 GT) &bull; <span id="currentDateLabel">Status per hari ini</span>
+              Armada <span id="fleetSubtitleCount">10</span> Tugboat (&lt; 250 GT) &bull; <span id="currentDateLabel">Status per hari ini</span>
             </p>
           </div>
         </div>
 
         <div class="topbar-actions">
+          <button class="btn btn-primary" id="openAddVesselTopBtn" title="Tambah kapal baru ke armada">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span class="btn-label">Tambah Kapal</span>
+          </button>
+          <button class="btn btn-outline" id="openAddItemTopBtn" title="Tambah peralatan keselamatan (LSA) baru">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span class="btn-label">Tambah LSA</span>
+          </button>
           <button class="btn btn-outline" id="exportCsvBtn" title="Unduh data inventaris ke format CSV">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span class="btn-label">Ekspor CSV</span>
@@ -157,7 +176,10 @@
                   <h2 class="card-title">Timeline Masa Berlaku Item LSA</h2>
                   <p class="card-subtitle">Diurutkan berdasarkan tanggal kedaluwarsa terdekat (Agustus 2026 &ndash; Agustus 2032)</p>
                 </div>
-                <button class="btn btn-sm btn-outline" data-goto-tab="katalog">Kelola Katalog</button>
+                <div class="header-btn-group">
+                  <button class="btn btn-sm btn-primary" data-open-add-item>+ Tambah LSA</button>
+                  <button class="btn btn-sm btn-outline" data-goto-tab="katalog">Kelola Katalog</button>
+                </div>
               </div>
               <div class="card-body">
                 <div class="expiry-timeline-list" id="expiryTimelineList"></div>
@@ -170,7 +192,7 @@
                 <div class="card-header">
                   <div>
                     <h2 class="card-title">Distribusi Kategori LSA</h2>
-                    <p class="card-subtitle">Komposisi 27 pcs/kapal (270 pcs total armada)</p>
+                    <p class="card-subtitle" id="categoryBreakdownSubtitle">Komposisi 27 pcs/kapal (270 pcs total armada)</p>
                   </div>
                 </div>
                 <div class="card-body">
@@ -181,10 +203,13 @@
               <div class="card">
                 <div class="card-header">
                   <div>
-                    <h2 class="card-title">Status Cepat 10 Tugboat</h2>
+                    <h2 class="card-title" id="quickVesselTitle">Status Cepat 10 Tugboat</h2>
                     <p class="card-subtitle">Klik kapal untuk melihat detail &amp; pembaruan item</p>
                   </div>
-                  <button class="btn btn-sm btn-outline" data-goto-tab="armada">Buka Matriks</button>
+                  <div class="header-btn-group">
+                    <button class="btn btn-sm btn-primary" data-open-add-vessel>+ Kapal</button>
+                    <button class="btn btn-sm btn-outline" data-goto-tab="armada">Buka Matriks</button>
+                  </div>
                 </div>
                 <div class="card-body">
                   <div class="vessel-chip-grid" id="vesselQuickGrid"></div>
@@ -199,12 +224,15 @@
           <div class="card">
             <div class="card-header toolbar-header">
               <div>
-                <h2 class="card-title">Matriks Inventaris LSA &mdash; 10 Tugboat (&lt; 250 GT)</h2>
-                <p class="card-subtitle">Klik sel atau nama kapal untuk memeriksa detail serta memperbarui tanggal expired per kapal</p>
+                <h2 class="card-title" id="matrixCardTitle">Matriks Inventaris LSA &mdash; 10 Tugboat (&lt; 250 GT)</h2>
+                <p class="card-subtitle">Klik sel atau nama kapal untuk memeriksa detail serta memperbarui qty &amp; tanggal expired per kapal</p>
               </div>
-              <div class="view-switcher" role="group" aria-label="Mode tampilan armada">
-                <button class="switcher-btn active" data-fleet-view="matrix" id="viewMatrixBtn">Matriks 10&times;8</button>
-                <button class="switcher-btn" data-fleet-view="cards" id="viewCardsBtn">Kartu Kapal</button>
+              <div class="header-btn-group">
+                <button class="btn btn-sm btn-primary" data-open-add-vessel>+ Tambah Kapal</button>
+                <div class="view-switcher" role="group" aria-label="Mode tampilan armada">
+                  <button class="switcher-btn active" data-fleet-view="matrix" id="viewMatrixBtn">Matriks 10&times;8</button>
+                  <button class="switcher-btn" data-fleet-view="cards" id="viewCardsBtn">Kartu Kapal</button>
+                </div>
               </div>
             </div>
 
@@ -249,9 +277,10 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Katalog Standar 8 Item LSA (&lt; 250 GT)</h2>
-                <p class="card-subtitle">Kebutuhan per kapal, total armada (10 kapal), status masa berlaku, dan pembaruan massal</p>
+                <h2 class="card-title" id="catalogCardTitle">Katalog Standar 8 Item LSA (&lt; 250 GT)</h2>
+                <p class="card-subtitle">Kebutuhan per kapal, total armada, status masa berlaku, tambah item baru, dan pembaruan massal</p>
               </div>
+              <button class="btn btn-sm btn-primary" data-open-add-item>+ Tambah Item LSA</button>
             </div>
             <div class="card-body no-pad">
               <div class="table-responsive">
@@ -261,7 +290,7 @@
                       <th>Item LSA</th>
                       <th>Kategori</th>
                       <th class="num">Qty / Kapal</th>
-                      <th class="num">Total 10 Kapal</th>
+                      <th class="num" id="catalogTotalColHead">Total 10 Kapal</th>
                       <th>Masa Berlaku</th>
                       <th>Status</th>
                       <th>Pengingat H-2 Bln</th>
@@ -319,9 +348,128 @@
         </button>
       </div>
       <div class="modal-body" id="vesselModalBody"></div>
-      <div class="modal-footer">
+      <div class="modal-footer modal-footer-between">
+        <button class="btn btn-danger-outline" id="deleteVesselBtn">Hapus Kapal</button>
         <button class="btn btn-outline" id="closeVesselModalFooter">Tutup</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Add Vessel Modal -->
+  <div class="modal-overlay" id="addVesselModal" role="dialog" aria-modal="true" aria-labelledby="addVesselModalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Tambah Armada Baru</span>
+          <h3 class="modal-title" id="addVesselModalTitle">Tambah Kapal Tugboat</h3>
+        </div>
+        <button class="modal-close" id="closeAddVesselModal" aria-label="Tutup modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="addVesselForm">
+        <div class="modal-body">
+          <p class="form-hint">
+            Kapal baru otomatis dilengkapi daftar seluruh item LSA aktif dengan qty &amp; masa berlaku standar (dapat disesuaikan per kapal setelah ditambahkan).
+          </p>
+          <div class="form-group">
+            <label for="newVesselName">Nama Kapal <span class="req">*</span></label>
+            <input type="text" id="newVesselName" placeholder="Contoh: TB Patria 52 atau TB Brahma 5" required maxlength="60" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newVesselSeries">Seri / Grup Armada</label>
+              <input type="text" id="newVesselSeries" list="vesselSeriesOptions" value="Patria Series" placeholder="Contoh: Patria Series" required maxlength="40" />
+              <datalist id="vesselSeriesOptions">
+                <option value="Patria Series"></option>
+                <option value="Brahma Series"></option>
+                <option value="Armada Baru"></option>
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label for="newVesselGt">Klasifikasi GT</label>
+              <input type="text" id="newVesselGt" value="< 250 GT" placeholder="Contoh: < 250 GT" required maxlength="25" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelAddVesselModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Kapal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add LSA Item Modal -->
+  <div class="modal-overlay" id="addItemModal" role="dialog" aria-modal="true" aria-labelledby="addItemModalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Tambah Katalog Keselamatan</span>
+          <h3 class="modal-title" id="addItemModalTitle">Tambah Peralatan Keselamatan (LSA)</h3>
+        </div>
+        <button class="modal-close" id="closeAddItemModal" aria-label="Tutup modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="addItemForm">
+        <div class="modal-body">
+          <p class="form-hint">
+            Item LSA baru akan otomatis ditambahkan ke katalog standar dan seluruh kapal pada matriks armada.
+          </p>
+          <div class="form-group">
+            <label for="newItemName">Nama Peralatan LSA <span class="req">*</span></label>
+            <input type="text" id="newItemName" placeholder="Contoh: Lifejacket Light, Lifebuoy, Immersion Suit" required maxlength="60" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newItemCategory">Kategori <span class="req">*</span></label>
+              <select id="newItemCategory" required>
+                <option value="Pyrotechnics">Pyrotechnics</option>
+                <option value="HRU">HRU</option>
+                <option value="Elektronik">Elektronik</option>
+                <option value="Apung & Evakuasi">Apung &amp; Evakuasi</option>
+                <option value="Pemadam & Medis">Pemadam &amp; Medis</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="newItemQty">Qty / Kapal &amp; Satuan <span class="req">*</span></label>
+              <div class="qty-unit-row">
+                <input type="number" id="newItemQty" min="1" max="999" value="1" required />
+                <select id="newItemUnit" aria-label="Satuan">
+                  <option value="pcs">pcs</option>
+                  <option value="unit">unit</option>
+                  <option value="set">set</option>
+                  <option value="buah">buah</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newItemMonth">Bulan Expired <span class="req">*</span></label>
+              <select id="newItemMonth" required></select>
+            </div>
+            <div class="form-group">
+              <label for="newItemYear">Tahun Expired <span class="req">*</span></label>
+              <input type="number" id="newItemYear" min="2024" max="2045" value="2028" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="newItemSpec">Spesifikasi / Keterangan (Opsional)</label>
+            <input type="text" id="newItemSpec" placeholder="Contoh: Standar SOLAS, inspeksi berkala tahunan" maxlength="140" />
+          </div>
+          <div class="form-group">
+            <label for="newItemCalendarUrl">Tautan Google Calendar Pengingat (Opsional)</label>
+            <input type="url" id="newItemCalendarUrl" placeholder="https://www.google.com/calendar/event?eid=..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelAddItemModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Tambahkan ke Armada</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -358,7 +506,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" id="cancelBulkModal">Batal</button>
-          <button type="submit" class="btn btn-primary">Terapkan ke 10 Kapal</button>
+          <button type="submit" class="btn btn-primary" id="bulkSubmitBtn">Terapkan ke Semua Kapal</button>
         </div>
       </form>
     </div>
