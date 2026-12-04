@@ -595,7 +595,7 @@
     document.getElementById('navReminderCount').textContent = String(rCount);
     document.getElementById('reminderHeroBadge').textContent = `${rCount} Event Jadwal`;
     document.getElementById('fleetSubtitleCount').textContent = String(vCount);
-    document.getElementById('quickVesselTitle').textContent = `Status Cepat ${vCount} Tugboat`;
+    document.getElementById('quickVesselTitle').textContent = `Armada ${vCount} Tugboat`;
     document.getElementById('matrixCardTitle').innerHTML = `Matriks Inventaris LSA &mdash; ${vCount} Tugboat (&lt; 250 GT)`;
     document.getElementById('viewMatrixBtn').innerHTML = `Matriks ${vCount}&times;${iCount}`;
     document.getElementById('catalogCardTitle').innerHTML = `Katalog Standar ${iCount} Item LSA (&lt; 250 GT)`;
@@ -653,49 +653,38 @@
 
     const kpiData = [
       {
-        label: 'Total Armada',
+        label: 'Armada Aktif',
         value: `${state.vessels.length} Kapal`,
         sub: seriesSummary || 'Belum ada kapal terdaftar',
-        accent: '#0284c7',
-        bg: 'rgba(2, 132, 199, 0.12)',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/></svg>'
+        valClass: ''
       },
       {
-        label: 'Total Unit LSA',
+        label: 'Total Inventaris LSA',
         value: `${totalUnits} pcs`,
         sub: `${state.items.length} jenis item (${unitsPerVessel} standar/kapal)`,
-        accent: '#059669',
-        bg: 'rgba(5, 150, 105, 0.12)',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"/><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"/><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"/><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"/></svg>'
+        valClass: ''
       },
       {
-        label: 'Kedaluwarsa / Kritis',
+        label: 'Perlu Tindakan / Kritis',
         value: `${urgentUnits} pcs`,
         sub: urgentItemTypes.size > 0
-          ? `${urgentItemTypes.size} jenis item perlu tindakan segera`
+          ? `${urgentItemTypes.size} jenis item melewati / mendekati batas`
           : `${safeCells.length}/${allCells.length} slot kapal dalam status aman`,
-        accent: expiredCells.length > 0 ? '#dc2626' : (criticalCells.length > 0 ? '#d97706' : '#059669'),
-        bg: expiredCells.length > 0 ? 'rgba(220, 38, 38, 0.12)' : (criticalCells.length > 0 ? 'rgba(217, 119, 6, 0.12)' : 'rgba(5, 150, 105, 0.12)'),
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+        valClass: expiredCells.length > 0 ? 'is-danger' : (criticalCells.length > 0 ? 'is-warning' : '')
       },
       {
-        label: 'Pengingat Calendar',
+        label: 'Jadwal Pengingat',
         value: `${getAllReminders().length} Event`,
         sub: 'Google Calendar & Apple Calendar (.ics) H-2 bln',
-        accent: '#2563eb',
-        bg: 'rgba(37, 99, 235, 0.12)',
-        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
+        valClass: ''
       }
     ];
 
     document.getElementById('kpiGrid').innerHTML = kpiData.map((k) => `
-      <div class="kpi-card" style="--kpi-accent:${k.accent};--kpi-bg:${k.bg}">
-        <div class="kpi-top">
-          <span class="kpi-label">${k.label}</span>
-          <span class="kpi-icon">${k.icon}</span>
-        </div>
-        <div class="kpi-value">${k.value}</div>
-        <div class="kpi-sub">${escapeHtml(k.sub)}</div>
+      <div class="metric-cell">
+        <span class="metric-label">${k.label}</span>
+        <div class="metric-value ${k.valClass}">${k.value}</div>
+        <div class="metric-sub">${escapeHtml(k.sub)}</div>
       </div>
     `).join('');
 
@@ -726,53 +715,45 @@
       alertBanner.hidden = true;
     }
 
-    // Expiry Timeline List
+    // Full-Width Priority Expiry Table Rows
     const summaries = state.items
       .map(getItemFleetSummary)
       .sort((a, b) => a.earliest.status.diffDays - b.earliest.status.diffDays);
 
-    const maxHorizonDays = Math.max(
-      ...summaries.map((s) => Math.max(s.earliest.status.diffDays, 30)),
-      365 * 6
-    );
-
     document.getElementById('expiryTimelineList').innerHTML = summaries.length === 0
-      ? '<div class="empty-state">Belum ada item LSA. Klik <strong>+ Tambah LSA</strong> untuk menambahkan peralatan.</div>'
+      ? '<tr><td colspan="7"><div class="empty-state">Belum ada item LSA. Klik <strong>+ Tambah LSA</strong> untuk menambahkan peralatan.</div></td></tr>'
       : summaries.map((s) => {
           const { item, totalQty, earliest, isUniform, worstCode } = s;
           const reminder = getReminderForItem(item);
           const st = earliest.status;
-          const pct = st.diffDays <= 0
-            ? 100
-            : Math.max(8, Math.min(100, Math.round((st.diffDays / maxHorizonDays) * 100)));
 
           const expLabel = isUniform
             ? formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear)
-            : `Mulai ${formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear)} (bervariasi)`;
+            : `Mulai ${formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear, true)}`;
 
           return `
-            <div class="timeline-item">
-              <div class="timeline-item-top">
-                <div class="timeline-item-name">
-                  <span>${escapeHtml(item.name)}</span>
-                  <span class="cat-tag">${escapeHtml(item.category)}</span>
-                </div>
-                <span class="status-pill ${worstCode}">${escapeHtml(st.label)} &bull; ${escapeHtml(st.countdownText)}</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill ${worstCode}" style="width: ${pct}%"></div>
-              </div>
-              <div class="timeline-item-meta">
-                <span><strong>${item.qtyPerVessel} ${escapeHtml(item.unit)}/kapal</strong> &bull; Total <strong>${totalQty} ${escapeHtml(item.unit)}</strong></span>
-                <span>Expired: <strong class="mono">${escapeHtml(expLabel)}</strong></span>
+            <tr>
+              <td>
+                <div style="font-weight:700;color:var(--text-primary)">${escapeHtml(item.name)}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(item.spec || '')}</div>
+              </td>
+              <td><span class="cat-tag">${escapeHtml(item.category)}</span></td>
+              <td class="num">${item.qtyPerVessel} ${escapeHtml(item.unit)}</td>
+              <td class="num"><strong>${totalQty} ${escapeHtml(item.unit)}</strong></td>
+              <td>
+                <div class="mono" style="font-weight:600">${escapeHtml(expLabel)}</div>
+                <div style="font-size:0.74rem;color:var(--text-muted)">${escapeHtml(st.countdownText)}</div>
+              </td>
+              <td><span class="status-pill ${worstCode}">${escapeHtml(st.label)}</span></td>
+              <td>
                 ${reminder ? `
                   <a class="gcal-link" href="${escapeHtml(reminder.calendarUrl)}" target="_blank" rel="noopener noreferrer">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                     ${escapeHtml(reminder.reminderDate)} ↗
                   </a>
-                ` : ''}
-              </div>
-            </div>
+                ` : `<button class="btn btn-sm btn-outline btn-pill" data-goto-tab="pengingat">Lihat .ics</button>`}
+              </td>
+            </tr>
           `;
         }).join('');
 
@@ -1068,17 +1049,17 @@
 
           <div class="reminder-actions">
             ${rem.calendarUrl ? `
-              <a class="btn btn-primary" href="${escapeHtml(rem.calendarUrl)}" target="_blank" rel="noopener noreferrer">
+              <a class="btn btn-primary btn-pill" href="${escapeHtml(rem.calendarUrl)}" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                 Buka Google Calendar
               </a>
             ` : ''}
-            <button class="btn ${rem.calendarUrl ? 'btn-outline' : 'btn-primary'} btn-sm" data-download-ics="${escapeHtml(rem.id)}">
+            <button class="btn ${rem.calendarUrl ? 'btn-outline' : 'btn-primary'} btn-sm btn-pill" data-download-ics="${escapeHtml(rem.id)}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               Apple Calendar (.ics)
             </button>
             ${rem.calendarUrl ? `
-              <button class="btn btn-ghost btn-sm" data-copy-url="${escapeHtml(rem.calendarUrl)}">
+              <button class="btn btn-ghost btn-sm btn-pill" data-copy-url="${escapeHtml(rem.calendarUrl)}">
                 Salin Tautan Event
               </button>
             ` : ''}
@@ -1212,17 +1193,24 @@
 
   // --- Navigation ---
   const TAB_TITLES = {
-    ringkasan: 'Dashboard Keselamatan (LSA)',
+    ringkasan: 'Ringkasan Keselamatan (LSA)',
     armada: 'Matriks Inventaris Armada',
     katalog: 'Katalog Standar Item LSA',
-    pengingat: 'Jadwal Pengingat Google Calendar'
+    pengingat: 'Jadwal Pengingat Calendar'
   };
+
+  function closeUtilityMenu() {
+    const panel = document.getElementById('utilityMenuPanel');
+    const btn = document.getElementById('utilityMenuBtn');
+    if (panel) panel.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
 
   function switchTab(tabName) {
     if (!TAB_TITLES[tabName]) return;
     state.activeTab = tabName;
 
-    document.querySelectorAll('.nav-item').forEach((btn) => {
+    document.querySelectorAll('.pill-tab').forEach((btn) => {
       const isActive = btn.dataset.tab === tabName;
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-selected', String(isActive));
@@ -1238,17 +1226,7 @@
     if (window.location.hash !== `#${tabName}`) {
       history.replaceState(null, '', `#${tabName}`);
     }
-    closeMobileSidebar();
-  }
-
-  function openMobileSidebar() {
-    document.getElementById('sidebar').classList.add('open');
-    document.getElementById('sidebarBackdrop').classList.add('open');
-  }
-
-  function closeMobileSidebar() {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarBackdrop').classList.remove('open');
+    closeUtilityMenu();
   }
 
   // --- Export CSV & Backup/Import JSON ---
@@ -1355,8 +1333,23 @@
 
   // --- Event Binding ---
   function bindEvents() {
-    document.querySelectorAll('.nav-item').forEach((btn) => {
+    document.querySelectorAll('.pill-tab').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Utility dropdown menu
+    const utilBtn = document.getElementById('utilityMenuBtn');
+    const utilPanel = document.getElementById('utilityMenuPanel');
+    utilBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = utilPanel.hidden;
+      utilPanel.hidden = !willOpen;
+      utilBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#utilityMenuWrap')) {
+        closeUtilityMenu();
+      }
     });
 
     // Topbar add buttons
@@ -1491,14 +1484,20 @@
       renderArmada();
     });
 
-    // Topbar actions
-    document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+    // Topbar & menu actions
+    document.getElementById('exportCsvBtn').addEventListener('click', () => { closeUtilityMenu(); exportCsv(); });
+    document.getElementById('footerCsvBtn').addEventListener('click', exportCsv);
     document.getElementById('downloadAllIcsBtn').addEventListener('click', () => {
       downloadIcsFile(getAllReminders(), 'pengingat-lsa-tugboat-semua.ics');
     });
-    document.getElementById('printReportBtn').addEventListener('click', () => window.print());
+    document.getElementById('downloadAllIcsTopBtn').addEventListener('click', () => {
+      closeUtilityMenu();
+      downloadIcsFile(getAllReminders(), 'pengingat-lsa-tugboat-semua.ics');
+    });
+    document.getElementById('printReportBtn').addEventListener('click', () => { closeUtilityMenu(); window.print(); });
     document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
     document.getElementById('resetDataBtn').addEventListener('click', () => {
+      closeUtilityMenu();
       if (!hasCustomChanges()) {
         showToast('Data sudah menggunakan data standar awal (10 kapal, 8 item LSA).');
         return;
@@ -1513,9 +1512,14 @@
       }
     });
 
-    // Sidebar Backup / Import JSON
-    document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
+    // Backup / Import JSON (menu + footer)
+    document.getElementById('exportJsonBtn').addEventListener('click', () => { closeUtilityMenu(); exportJsonBackup(); });
+    document.getElementById('footerExportJsonBtn').addEventListener('click', exportJsonBackup);
     document.getElementById('importJsonBtn').addEventListener('click', () => {
+      closeUtilityMenu();
+      document.getElementById('importJsonInput').click();
+    });
+    document.getElementById('footerImportJsonBtn').addEventListener('click', () => {
       document.getElementById('importJsonInput').click();
     });
     document.getElementById('importJsonInput').addEventListener('change', (e) => {
@@ -1609,11 +1613,6 @@
       showToast(`Peralatan "${name}" (${qtyPerVessel} ${unit}/kapal) ditambahkan ke seluruh armada.`);
     });
 
-    // Mobile sidebar controls
-    document.getElementById('openSidebarBtn').addEventListener('click', openMobileSidebar);
-    document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
-    document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
-
     // Modals close
     document.getElementById('closeVesselModal').addEventListener('click', closeVesselModal);
     document.getElementById('closeVesselModalFooter').addEventListener('click', closeVesselModal);
@@ -1670,14 +1669,14 @@
       showToast(`${item.name} untuk ${state.vessels.length} kapal diperbarui ke ${formatMonthYear(month, year)}.`);
     });
 
-    // Keyboard Escape to close modals
+    // Keyboard Escape to close modals & menu
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeVesselModal();
         closeAddVesselModal();
         closeAddItemModal();
         closeBulkModal();
-        closeMobileSidebar();
+        closeUtilityMenu();
       }
     });
   }

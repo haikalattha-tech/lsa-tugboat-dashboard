@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard LSA Armada Tugboat (&lt; 250 GT)</title>
-  <meta name="description" content="Dashboard Monitoring Peralatan Keselamatan Jiwa di Laut (Life-Saving Appliances / LSA) untuk 10 Tugboat (< 250 GT) lengkap dengan matriks armada dan jadwal pengingat Google Calendar H-2 bulan." />
+  <meta name="description" content="Dashboard Monitoring Peralatan Keselamatan Jiwa di Laut (Life-Saving Appliances / LSA) untuk Armada Tugboat (< 250 GT) bergaya Executive Minimalist dengan integrasi Google Calendar & Apple Calendar (.ics)." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -12,337 +12,314 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Sidebar Navigation -->
-    <aside class="sidebar" id="sidebar" aria-label="Navigasi Utama">
-      <div class="sidebar-brand">
-        <div class="brand-emblem" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"></circle>
-            <circle cx="12" cy="12" r="4"></circle>
-            <line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line>
-            <line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line>
-            <line x1="14.83" y1="9.17" x2="19.07" y2="4.93"></line>
-            <line x1="4.93" y1="19.07" x2="9.17" y2="14.83"></line>
-          </svg>
+    <!-- Sticky Minimal Top Navigation (No Sidebar) -->
+    <header class="topnav">
+      <div class="topnav-inner">
+        <!-- Brand -->
+        <div class="brand-wrap">
+          <div class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="3.8"></circle>
+              <line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line>
+              <line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line>
+              <line x1="14.83" y1="9.17" x2="19.07" y2="4.93"></line>
+              <line x1="4.93" y1="19.07" x2="9.17" y2="14.83"></line>
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <span class="brand-title">LSA Tugboat</span>
+            <span class="brand-pill">&lt; 250 GT</span>
+          </div>
         </div>
-        <div class="brand-text">
-          <span class="brand-title">LSA Monitor</span>
-          <span class="brand-sub">Tugboat &lt; 250 GT</span>
-        </div>
-        <button class="sidebar-close-btn" id="closeSidebarBtn" aria-label="Tutup menu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
 
-      <nav class="sidebar-nav" role="tablist" aria-label="Tab Dashboard">
-        <button class="nav-item active" role="tab" aria-selected="true" data-tab="ringkasan" id="tab-ringkasan">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-          </svg>
-          <span>Ringkasan</span>
-        </button>
+        <!-- Centered Segmented Pill Navigation -->
+        <nav class="pill-nav" role="tablist" aria-label="Navigasi Dashboard">
+          <button class="pill-tab active" role="tab" aria-selected="true" data-tab="ringkasan" id="tab-ringkasan">
+            Ringkasan
+          </button>
+          <button class="pill-tab" role="tab" aria-selected="false" data-tab="armada" id="tab-armada">
+            Armada <span class="tab-count" id="navVesselCount">10</span>
+          </button>
+          <button class="pill-tab" role="tab" aria-selected="false" data-tab="katalog" id="tab-katalog">
+            Katalog <span class="tab-count" id="navItemCount">8</span>
+          </button>
+          <button class="pill-tab" role="tab" aria-selected="false" data-tab="pengingat" id="tab-pengingat">
+            Pengingat <span class="tab-count" id="navReminderCount">5</span>
+          </button>
+        </nav>
 
-        <button class="nav-item" role="tab" aria-selected="false" data-tab="armada" id="tab-armada">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path>
-            <path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"></path>
-            <path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"></path>
-            <path d="M12 10v4"></path>
-            <path d="M12 2v3"></path>
-          </svg>
-          <span>Matriks Armada</span>
-          <span class="nav-badge" id="navVesselCount">10</span>
-        </button>
+        <!-- Right Quick Actions -->
+        <div class="topnav-actions">
+          <button class="btn btn-primary btn-pill" id="openAddVesselTopBtn" title="Tambah kapal baru ke armada">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span class="btn-label">Kapal</span>
+          </button>
+          <button class="btn btn-outline btn-pill" id="openAddItemTopBtn" title="Tambah peralatan keselamatan (LSA) baru">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span class="btn-label">LSA</span>
+          </button>
 
-        <button class="nav-item" role="tab" aria-selected="false" data-tab="katalog" id="tab-katalog">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
-            <rect x="9" y="3" width="6" height="4" rx="1"></rect>
-            <line x1="9" y1="12" x2="15" y2="12"></line>
-            <line x1="9" y1="16" x2="13" y2="16"></line>
-          </svg>
-          <span>Katalog Item LSA</span>
-          <span class="nav-badge" id="navItemCount">8</span>
-        </button>
-
-        <button class="nav-item" role="tab" aria-selected="false" data-tab="pengingat" id="tab-pengingat">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-            <line x1="16" y1="2" x2="16" y2="6"></line>
-            <line x1="8" y1="2" x2="8" y2="6"></line>
-            <line x1="3" y1="10" x2="21" y2="10"></line>
-            <path d="M8 14h.01"></path>
-            <path d="M12 14h.01"></path>
-            <path d="M16 14h.01"></path>
-          </svg>
-          <span>Jadwal Pengingat</span>
-          <span class="nav-badge accent" id="navReminderCount">5</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="fleet-meta-card">
-          <div class="meta-row">
-            <span class="meta-label">Klasifikasi</span>
-            <span class="meta-val">&lt; 250 GT</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">Standar</span>
-            <span class="meta-val">SOLAS LSA</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">Alert H-2 Bln</span>
-            <span class="meta-val">09:00 WIB</span>
-          </div>
-          <div class="sidebar-backup-actions">
-            <button class="sidebar-mini-btn" id="exportJsonBtn" title="Unduh backup data kapal &amp; LSA (JSON)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Backup JSON
+          <!-- Utilities Popover Menu -->
+          <div class="menu-dropdown" id="utilityMenuWrap">
+            <button class="btn btn-ghost btn-pill icon-pill" id="utilityMenuBtn" aria-haspopup="true" aria-expanded="false" title="Ekspor, Backup JSON, Cetak &amp; Reset">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
             </button>
-            <button class="sidebar-mini-btn" id="importJsonBtn" title="Muat file backup JSON">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              Impor JSON
-            </button>
+            <div class="dropdown-panel" id="utilityMenuPanel" role="menu" hidden>
+              <button class="dropdown-item" id="exportCsvBtn" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Ekspor CSV (Excel)
+              </button>
+              <button class="dropdown-item" id="downloadAllIcsTopBtn" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                Unduh Apple Calendar (.ics)
+              </button>
+              <div class="dropdown-sep"></div>
+              <button class="dropdown-item" id="exportJsonBtn" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                Backup Data (JSON)
+              </button>
+              <button class="dropdown-item" id="importJsonBtn" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Impor Backup (JSON)
+              </button>
+              <div class="dropdown-sep"></div>
+              <button class="dropdown-item" id="printReportBtn" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                Cetak Laporan
+              </button>
+              <button class="dropdown-item danger" id="resetDataBtn" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                Reset ke Data Standar
+              </button>
+            </div>
             <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
           </div>
-        </div>
-      </div>
-    </aside>
 
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-
-    <!-- Main Workspace -->
-    <div class="main-wrapper">
-      <!-- Top Bar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="menu-toggle-btn" id="openSidebarBtn" aria-label="Buka navigasi">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          </button>
-          <div>
-            <h1 class="page-title" id="pageTitle">Dashboard Keselamatan (LSA)</h1>
-            <p class="page-subtitle">
-              Armada <span id="fleetSubtitleCount">10</span> Tugboat (&lt; 250 GT) &bull; <span id="currentDateLabel">Status per hari ini</span>
-            </p>
-          </div>
-        </div>
-
-        <div class="topbar-actions">
-          <button class="btn btn-primary" id="openAddVesselTopBtn" title="Tambah kapal baru ke armada">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span class="btn-label">Tambah Kapal</span>
-          </button>
-          <button class="btn btn-outline" id="openAddItemTopBtn" title="Tambah peralatan keselamatan (LSA) baru">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span class="btn-label">Tambah LSA</span>
-          </button>
-          <button class="btn btn-outline" id="exportCsvBtn" title="Unduh data inventaris ke format CSV">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span class="btn-label">Ekspor CSV</span>
-          </button>
-          <button class="btn btn-outline" id="printReportBtn" title="Cetak laporan LSA">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            <span class="btn-label">Cetak</span>
-          </button>
-          <button class="btn btn-ghost icon-only" id="resetDataBtn" title="Reset perubahan lokal ke data standar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-          </button>
-          <button class="btn btn-ghost icon-only" id="themeToggleBtn" title="Ubah tema terang/gelap" aria-label="Ubah tema">
+          <button class="btn btn-ghost btn-pill icon-pill" id="themeToggleBtn" title="Ubah tema terang/gelap" aria-label="Ubah tema">
             <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
             <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           </button>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <!-- Main Content Views -->
-      <main class="content">
-        <!-- TAB 1: RINGKASAN -->
-        <section class="tab-panel active" id="panel-ringkasan" role="tabpanel" aria-labelledby="tab-ringkasan">
-          <!-- KPI Row -->
-          <div class="kpi-grid" id="kpiGrid"></div>
+    <!-- Full-Width Executive Container -->
+    <main class="page-container">
+      <!-- Serene Page Intro Row -->
+      <div class="page-intro">
+        <div>
+          <h1 class="page-title" id="pageTitle">Ringkasan Keselamatan (LSA)</h1>
+          <p class="page-subtitle">
+            Armada <span id="fleetSubtitleCount">10</span> Tugboat (&lt; 250 GT) &bull; Standar SOLAS LSA &bull; <span id="currentDateLabel">Status per hari ini</span>
+          </p>
+        </div>
+        <div class="intro-quick-links">
+          <button class="btn btn-outline btn-sm btn-pill" data-goto-tab="pengingat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            Apple / Google Calendar
+          </button>
+        </div>
+      </div>
 
-          <!-- Alert Banner if any expired or critical -->
-          <div class="alert-banner" id="alertBanner" hidden></div>
+      <!-- TAB 1: RINGKASAN -->
+      <section class="tab-panel active" id="panel-ringkasan" role="tabpanel" aria-labelledby="tab-ringkasan">
+        <!-- Unified Hero Metric Strip -->
+        <div class="metric-strip" id="kpiGrid"></div>
 
-          <!-- Overview 2-Column Grid -->
-          <div class="overview-grid">
-            <!-- Left: Timeline Expiry -->
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <h2 class="card-title">Timeline Masa Berlaku Item LSA</h2>
-                  <p class="card-subtitle">Diurutkan berdasarkan tanggal kedaluwarsa terdekat (Agustus 2026 &ndash; Agustus 2032)</p>
-                </div>
-                <div class="header-btn-group">
-                  <button class="btn btn-sm btn-primary" data-open-add-item>+ Tambah LSA</button>
-                  <button class="btn btn-sm btn-outline" data-goto-tab="katalog">Kelola Katalog</button>
-                </div>
-              </div>
-              <div class="card-body">
-                <div class="expiry-timeline-list" id="expiryTimelineList"></div>
-              </div>
+        <!-- Subtle Slim Alert Banner -->
+        <div class="alert-banner" id="alertBanner" hidden></div>
+
+        <!-- Full-Width Priority Expiry Table -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Prioritas Masa Berlaku Item LSA</h2>
+              <p class="card-subtitle">Diurutkan dari masa kedaluwarsa terdekat &mdash; klik tautan pengingat atau kelola katalog</p>
             </div>
-
-            <!-- Right: Category Breakdown & Fleet Quick Status -->
-            <div class="stack-col">
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h2 class="card-title">Distribusi Kategori LSA</h2>
-                    <p class="card-subtitle" id="categoryBreakdownSubtitle">Komposisi 27 pcs/kapal (270 pcs total armada)</p>
-                  </div>
-                </div>
-                <div class="card-body">
-                  <div class="category-breakdown" id="categoryBreakdown"></div>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h2 class="card-title" id="quickVesselTitle">Status Cepat 10 Tugboat</h2>
-                    <p class="card-subtitle">Klik kapal untuk melihat detail &amp; pembaruan item</p>
-                  </div>
-                  <div class="header-btn-group">
-                    <button class="btn btn-sm btn-primary" data-open-add-vessel>+ Kapal</button>
-                    <button class="btn btn-sm btn-outline" data-goto-tab="armada">Buka Matriks</button>
-                  </div>
-                </div>
-                <div class="card-body">
-                  <div class="vessel-chip-grid" id="vesselQuickGrid"></div>
-                </div>
-              </div>
+            <div class="header-btn-group">
+              <button class="btn btn-sm btn-primary btn-pill" data-open-add-item>+ Tambah LSA</button>
+              <button class="btn btn-sm btn-outline btn-pill" data-goto-tab="katalog">Kelola Katalog</button>
             </div>
           </div>
-        </section>
-
-        <!-- TAB 2: MATRIKS ARMADA -->
-        <section class="tab-panel" id="panel-armada" role="tabpanel" aria-labelledby="tab-armada" hidden>
-          <div class="card">
-            <div class="card-header toolbar-header">
-              <div>
-                <h2 class="card-title" id="matrixCardTitle">Matriks Inventaris LSA &mdash; 10 Tugboat (&lt; 250 GT)</h2>
-                <p class="card-subtitle">Klik sel atau nama kapal untuk memeriksa detail serta memperbarui qty &amp; tanggal expired per kapal</p>
-              </div>
-              <div class="header-btn-group">
-                <button class="btn btn-sm btn-primary" data-open-add-vessel>+ Tambah Kapal</button>
-                <div class="view-switcher" role="group" aria-label="Mode tampilan armada">
-                  <button class="switcher-btn active" data-fleet-view="matrix" id="viewMatrixBtn">Matriks 10&times;8</button>
-                  <button class="switcher-btn" data-fleet-view="cards" id="viewCardsBtn">Kartu Kapal</button>
-                </div>
-              </div>
+          <div class="card-body no-pad">
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Item LSA</th>
+                    <th>Kategori</th>
+                    <th class="num">Qty / Kapal</th>
+                    <th class="num">Total Armada</th>
+                    <th>Masa Berlaku</th>
+                    <th>Status</th>
+                    <th>Pengingat H-2 Bln</th>
+                  </tr>
+                </thead>
+                <tbody id="expiryTimelineList"></tbody>
+              </table>
             </div>
-
-            <div class="filter-bar">
-              <div class="search-input-wrap">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="search" id="fleetSearchInput" placeholder="Cari nama tugboat (mis. Patria 49, Brahma 2)..." aria-label="Cari tugboat" />
-              </div>
-
-              <div class="filter-controls">
-                <select id="categoryFilter" aria-label="Filter kategori LSA">
-                  <option value="all">Semua Kategori</option>
-                  <option value="Pyrotechnics">Pyrotechnics</option>
-                  <option value="Elektronik">Elektronik (EPIRB/SART)</option>
-                  <option value="HRU">Hydrostatic Release Unit (HRU)</option>
-                </select>
-
-                <select id="statusFilter" aria-label="Filter status masa berlaku">
-                  <option value="all">Semua Status</option>
-                  <option value="expired">Kedaluwarsa</option>
-                  <option value="critical">Kritis (&le; 2 Bln)</option>
-                  <option value="warning">Perhatian (&le; 6 Bln)</option>
-                  <option value="safe">Aman (&gt; 6 Bln)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="legend-bar">
-              <span class="legend-item"><span class="dot expired"></span> Kedaluwarsa</span>
-              <span class="legend-item"><span class="dot critical"></span> Kritis (&le; 2 Bulan / H-2)</span>
-              <span class="legend-item"><span class="dot warning"></span> Perhatian (&le; 6 Bulan)</span>
-              <span class="legend-item"><span class="dot safe"></span> Aman (&gt; 6 Bulan)</span>
-            </div>
-
-            <div class="card-body no-pad" id="fleetMatrixContainer"></div>
-            <div class="card-body" id="fleetCardsContainer" hidden></div>
           </div>
-        </section>
+        </div>
 
-        <!-- TAB 3: KATALOG ITEM LSA -->
-        <section class="tab-panel" id="panel-katalog" role="tabpanel" aria-labelledby="tab-katalog" hidden>
+        <!-- Bottom 2-Column Minimal Cards -->
+        <div class="overview-bottom-grid">
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title" id="catalogCardTitle">Katalog Standar 8 Item LSA (&lt; 250 GT)</h2>
-                <p class="card-subtitle">Kebutuhan per kapal, total armada, status masa berlaku, tambah item baru, dan pembaruan massal</p>
-              </div>
-              <button class="btn btn-sm btn-primary" data-open-add-item>+ Tambah Item LSA</button>
-            </div>
-            <div class="card-body no-pad">
-              <div class="table-responsive">
-                <table class="data-table" id="catalogTable">
-                  <thead>
-                    <tr>
-                      <th>Item LSA</th>
-                      <th>Kategori</th>
-                      <th class="num">Qty / Kapal</th>
-                      <th class="num" id="catalogTotalColHead">Total 10 Kapal</th>
-                      <th>Masa Berlaku</th>
-                      <th>Status</th>
-                      <th>Pengingat H-2 Bln</th>
-                      <th class="actions-col">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="catalogTableBody"></tbody>
-                  <tfoot id="catalogTableFoot"></tfoot>
-                </table>
+                <h2 class="card-title">Distribusi Kategori LSA</h2>
+                <p class="card-subtitle" id="categoryBreakdownSubtitle">Komposisi 27 standar/kapal (270 total unit armada)</p>
               </div>
             </div>
-          </div>
-        </section>
-
-        <!-- TAB 4: JADWAL PENGINGAT GOOGLE CALENDAR -->
-        <section class="tab-panel" id="panel-pengingat" role="tabpanel" aria-labelledby="tab-pengingat" hidden>
-          <div class="reminder-hero">
-            <div class="reminder-hero-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="16" y1="2" x2="16" y2="6"></line>
-                <line x1="8" y1="2" x2="8" y2="6"></line>
-                <line x1="3" y1="10" x2="21" y2="10"></line>
-                <polyline points="9 16 11 18 15 14"></polyline>
-              </svg>
-            </div>
-            <div class="reminder-hero-content">
-              <h2>Jadwal Pengingat Google Calendar &amp; Apple Calendar (H-2 Bulan &bull; 09:00 WIB)</h2>
-              <p>
-                Seluruh 5 event pengingat telah terjadwal di Google Calendar dan dapat langsung ditambahkan ke <strong>Apple Calendar (Mac / iPhone)</strong> melalui file <code>.ics</code> (termasuk pengingat H-2 bulan otomatis untuk item LSA baru yang Anda tambahkan).
-              </p>
-            </div>
-            <div class="reminder-hero-actions">
-              <button class="btn btn-apple-cal" id="downloadAllIcsBtn" title="Unduh seluruh jadwal pengingat dalam format .ics untuk Apple Calendar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M12 14v4"/><path d="M10 16l2 2 2-2"/></svg>
-                Unduh Semua ke Apple Calendar (.ics)
-              </button>
-              <span class="status-pill safe" id="reminderHeroBadge">5 Event Terhubung</span>
+            <div class="card-body">
+              <div class="category-breakdown" id="categoryBreakdown"></div>
             </div>
           </div>
 
-          <div class="mac-sync-tip">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title" id="quickVesselTitle">Armada 10 Tugboat</h2>
+                <p class="card-subtitle">Klik nama kapal untuk memeriksa detail serta edit qty &amp; expired</p>
+              </div>
+              <div class="header-btn-group">
+                <button class="btn btn-sm btn-primary btn-pill" data-open-add-vessel>+ Kapal</button>
+                <button class="btn btn-sm btn-outline btn-pill" data-goto-tab="armada">Matriks Penuh</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="vessel-chip-grid" id="vesselQuickGrid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MATRIKS ARMADA -->
+      <section class="tab-panel" id="panel-armada" role="tabpanel" aria-labelledby="tab-armada" hidden>
+        <div class="card">
+          <div class="card-header toolbar-header">
             <div>
-              <strong>Tips Apple Calendar di Mac:</strong> Klik tombol <strong>Apple Calendar (.ics)</strong> lalu buka file yang terunduh untuk memasukkan jadwal beserta notifikasi macOS (tepat 09:00 WIB &amp; H-1 hari). Jika akun Google Anda sudah terhubung di <em>System Settings &rarr; Internet Accounts &rarr; Google &rarr; Calendars</em>, 5 event Google Calendar otomatis tersinkronisasi 2 arah.
+              <h2 class="card-title" id="matrixCardTitle">Matriks Inventaris LSA &mdash; 10 Tugboat (&lt; 250 GT)</h2>
+              <p class="card-subtitle">Tampilan lebar penuh tanpa sidebar &mdash; klik sel atau kapal untuk memperbarui qty &amp; masa berlaku</p>
+            </div>
+            <div class="header-btn-group">
+              <button class="btn btn-sm btn-primary btn-pill" data-open-add-vessel>+ Tambah Kapal</button>
+              <div class="view-switcher" role="group" aria-label="Mode tampilan armada">
+                <button class="switcher-btn active" data-fleet-view="matrix" id="viewMatrixBtn">Matriks 10&times;8</button>
+                <button class="switcher-btn" data-fleet-view="cards" id="viewCardsBtn">Kartu Kapal</button>
+              </div>
             </div>
           </div>
 
-          <div class="reminders-timeline" id="remindersTimeline"></div>
-        </section>
-      </main>
-    </div>
+          <div class="filter-bar">
+            <div class="search-input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="search" id="fleetSearchInput" placeholder="Cari nama tugboat (mis. Patria 49, Brahma 2)..." aria-label="Cari tugboat" />
+            </div>
+
+            <div class="filter-controls">
+              <select id="categoryFilter" aria-label="Filter kategori LSA">
+                <option value="all">Semua Kategori</option>
+              </select>
+
+              <select id="statusFilter" aria-label="Filter status masa berlaku">
+                <option value="all">Semua Status</option>
+                <option value="expired">Kedaluwarsa</option>
+                <option value="critical">Kritis (&le; 2 Bln)</option>
+                <option value="warning">Perhatian (&le; 6 Bln)</option>
+                <option value="safe">Aman (&gt; 6 Bln)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><span class="dot expired"></span> Kedaluwarsa</span>
+            <span class="legend-item"><span class="dot critical"></span> Kritis (&le; 2 Bulan / H-2)</span>
+            <span class="legend-item"><span class="dot warning"></span> Perhatian (&le; 6 Bulan)</span>
+            <span class="legend-item"><span class="dot safe"></span> Aman (&gt; 6 Bulan)</span>
+          </div>
+
+          <div class="card-body no-pad" id="fleetMatrixContainer"></div>
+          <div class="card-body" id="fleetCardsContainer" hidden></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: KATALOG ITEM LSA -->
+      <section class="tab-panel" id="panel-katalog" role="tabpanel" aria-labelledby="tab-katalog" hidden>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="catalogCardTitle">Katalog Standar 8 Item LSA (&lt; 250 GT)</h2>
+              <p class="card-subtitle">Kebutuhan per kapal, total armada, status masa berlaku, tambah peralatan baru, dan pembaruan massal</p>
+            </div>
+            <button class="btn btn-sm btn-primary btn-pill" data-open-add-item>+ Tambah Item LSA</button>
+          </div>
+          <div class="card-body no-pad">
+            <div class="table-responsive">
+              <table class="data-table" id="catalogTable">
+                <thead>
+                  <tr>
+                    <th>Item LSA</th>
+                    <th>Kategori</th>
+                    <th class="num">Qty / Kapal</th>
+                    <th class="num" id="catalogTotalColHead">Total 10 Kapal</th>
+                    <th>Masa Berlaku</th>
+                    <th>Status</th>
+                    <th>Pengingat H-2 Bln</th>
+                    <th class="actions-col">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="catalogTableBody"></tbody>
+                <tfoot id="catalogTableFoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: JADWAL PENGINGAT GOOGLE CALENDAR & APPLE CALENDAR -->
+      <section class="tab-panel" id="panel-pengingat" role="tabpanel" aria-labelledby="tab-pengingat" hidden>
+        <div class="reminder-hero">
+          <div class="reminder-hero-content">
+            <div class="reminder-eyebrow">Pengingat Otomatis H-2 Bulan &bull; 09:00 WIB</div>
+            <h2>Google Calendar &amp; Apple Calendar (.ics)</h2>
+            <p>
+              Seluruh 5 event pengingat telah terdaftar di Google Calendar dan dapat langsung ditambahkan ke <strong>Apple Calendar (Mac / iPhone)</strong> melalui file <code>.ics</code> &mdash; termasuk pengingat H-2 bulan otomatis untuk item LSA baru yang Anda tambahkan.
+            </p>
+          </div>
+          <div class="reminder-hero-actions">
+            <button class="btn btn-primary btn-pill" id="downloadAllIcsBtn" title="Unduh seluruh jadwal pengingat dalam format .ics untuk Apple Calendar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M12 14v4"/><path d="M10 16l2 2 2-2"/></svg>
+              Unduh Semua ke Apple Calendar (.ics)
+            </button>
+            <span class="status-pill safe" id="reminderHeroBadge">5 Event Jadwal</span>
+          </div>
+        </div>
+
+        <div class="mac-sync-tip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <div>
+            <strong>Tips Apple Calendar di Mac:</strong> Klik <strong>Apple Calendar (.ics)</strong> lalu buka file yang terunduh untuk memasukkan jadwal beserta notifikasi macOS (tepat 09:00 WIB &amp; H-1 hari). Jika akun Google sudah terhubung di <em>System Settings &rarr; Internet Accounts &rarr; Google &rarr; Calendars</em>, 5 event Google Calendar otomatis tersinkronisasi 2 arah.
+          </div>
+        </div>
+
+        <div class="reminders-timeline" id="remindersTimeline"></div>
+      </section>
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="page-footer">
+      <div class="footer-inner">
+        <span>Dashboard LSA Armada Tugboat (&lt; 250 GT) &bull; Standar SOLAS</span>
+        <div class="footer-actions">
+          <button class="link-btn" id="footerExportJsonBtn">Backup JSON</button>
+          <span>&bull;</span>
+          <button class="link-btn" id="footerImportJsonBtn">Impor JSON</button>
+          <span>&bull;</span>
+          <button class="link-btn" id="footerCsvBtn">Ekspor CSV</button>
+        </div>
+      </div>
+    </footer>
   </div>
 
   <!-- Vessel Detail & Edit Modal -->
@@ -359,8 +336,8 @@
       </div>
       <div class="modal-body" id="vesselModalBody"></div>
       <div class="modal-footer modal-footer-between">
-        <button class="btn btn-danger-outline" id="deleteVesselBtn">Hapus Kapal</button>
-        <button class="btn btn-outline" id="closeVesselModalFooter">Tutup</button>
+        <button class="btn btn-danger-outline btn-pill" id="deleteVesselBtn">Hapus Kapal</button>
+        <button class="btn btn-outline btn-pill" id="closeVesselModalFooter">Tutup</button>
       </div>
     </div>
   </div>
@@ -403,8 +380,8 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" id="cancelAddVesselModal">Batal</button>
-          <button type="submit" class="btn btn-primary">Simpan Kapal</button>
+          <button type="button" class="btn btn-outline btn-pill" id="cancelAddVesselModal">Batal</button>
+          <button type="submit" class="btn btn-primary btn-pill">Simpan Kapal</button>
         </div>
       </form>
     </div>
@@ -425,7 +402,7 @@
       <form id="addItemForm">
         <div class="modal-body">
           <p class="form-hint">
-            Item LSA baru akan otomatis ditambahkan ke katalog standar dan seluruh kapal pada matriks armada.
+            Item LSA baru otomatis masuk ke katalog, seluruh kapal pada matriks, serta jadwal pengingat H-2 bulan (Apple Calendar <code>.ics</code>).
           </p>
           <div class="form-group">
             <label for="newItemName">Nama Peralatan LSA <span class="req">*</span></label>
@@ -476,8 +453,8 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" id="cancelAddItemModal">Batal</button>
-          <button type="submit" class="btn btn-primary">Tambahkan ke Armada</button>
+          <button type="button" class="btn btn-outline btn-pill" id="cancelAddItemModal">Batal</button>
+          <button type="submit" class="btn btn-primary btn-pill">Tambahkan ke Armada</button>
         </div>
       </form>
     </div>
@@ -515,8 +492,8 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline" id="cancelBulkModal">Batal</button>
-          <button type="submit" class="btn btn-primary" id="bulkSubmitBtn">Terapkan ke Semua Kapal</button>
+          <button type="button" class="btn btn-outline btn-pill" id="cancelBulkModal">Batal</button>
+          <button type="submit" class="btn btn-primary btn-pill" id="bulkSubmitBtn">Terapkan ke Semua Kapal</button>
         </div>
       </form>
     </div>
