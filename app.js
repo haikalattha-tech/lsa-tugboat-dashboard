@@ -10,6 +10,8 @@
   const STORAGE_KEY = 'lsa_tugboat_dashboard_v2';
   const LEGACY_STORAGE_KEY = 'lsa_tugboat_dashboard_v1';
   const THEME_KEY = 'lsa_tugboat_theme_v1';
+  const SYNC_META_KEY = 'lsa_tugboat_sync_meta_v1';
+  const SHEET_SYNC_URL = 'https://script.google.com/macros/s/AKfycbwkm99wpISEYHDt1zmatEcEw2BhmZB7NjQHhYDMOV66_yruKKvDs1Tn2fct4VIIin7T/exec';
 
   const MONTHS_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -247,7 +249,7 @@
     }
   }
 
-  function saveState() {
+  function saveState(options = {}) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         vessels: state.vessels,
@@ -257,6 +259,148 @@
     } catch {
       // Ignore storage quota errors
     }
+    if (!options.skipSync) {
+      schedulePushToSheet();
+    }
+  }
+
+  // --- Google Sheet Sync (Apps Script) ---
+  let syncPushTimer = null;
+  let activeSyncPromise = null;
+
+  function formatSyncTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function setSyncStatus(status, customLabel, updatedAt) {
+    const btn = document.getElementById('syncStatusBtn');
+    const textEl = document.getElementById('syncStatusText');
+    if (!btn || !textEl) return;
+
+    btn.classList.remove('idle', 'syncing', 'synced', 'error');
+    btn.classList.add(status);
+
+    if (customLabel) {
+      textEl.textContent = customLabel;
+    } else if (status === 'syncing') {
+      textEl.textContent = 'Menyinkronkan...';
+    } else if (status === 'synced') {
+      const t = formatSyncTime(updatedAt);
+      textEl.textContent = t ? `Sheet Sinkron (${t})` : 'Sheet Sinkron';
+    } else if (status === 'error') {
+      textEl.textContent = 'Sync Gagal (Lokal Aman)';
+    } else {
+      textEl.textContent = 'Google Sheet';
+    }
+
+    if (updatedAt) {
+      try {
+        localStorage.setItem(SYNC_META_KEY, JSON.stringify({ updatedAt }));
+      } catch {
+        // Ignore storage quota errors
+      }
+      btn.title = `Terakhir sinkron: ${new Date(updatedAt).toLocaleString('id-ID')}. Klik untuk tarik data terbaru.`;
+    }
+  }
+
+  async function pullFromSheet(options = {}) {
+    const { silent = false } = options;
+    if (!SHEET_SYNC_URL) return false;
+    setSyncStatus('syncing', 'Memuat Sheet...');
+    try {
+      const res = await fetch(`${SHEET_SYNC_URL}?t=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || data.ok === false) {
+        throw new Error((data && data.error) || 'Respon Apps Script tidak valid');
+      }
+
+      if (data.empty) {
+        setSyncStatus('idle', 'Sheet Kosong');
+        if (!silent) {
+          showToast('Google Sheet masih kosong. Gunakan "Kirim ke Google Sheet" untuk mengunggah data.');
+        }
+        return true;
+      }
+
+      if (Array.isArray(data.vessels) && data.vessels.length > 0 && Array.isArray(data.items) && data.items.length > 0) {
+        state.vessels = data.vessels;
+        state.items = data.items;
+        state.overrides = data.overrides && typeof data.overrides === 'object' ? data.overrides : {};
+        saveState({ skipSync: true });
+        renderAll();
+      }
+
+      setSyncStatus('synced', null, data.updatedAt || new Date().toISOString());
+      if (!silent) {
+        showToast(`Data berhasil ditarik dari Google Sheet (${state.vessels.length} kapal, ${state.items.length} item LSA).`);
+      }
+      return true;
+    } catch (err) {
+      setSyncStatus('error');
+      if (!silent) {
+        showToast(`Gagal menarik data Google Sheet: ${err.message || 'koneksi bermasalah'}`);
+      }
+      return false;
+    }
+  }
+
+  function schedulePushToSheet() {
+    if (syncPushTimer) clearTimeout(syncPushTimer);
+    setSyncStatus('syncing', 'Menyimpan ke Sheet...');
+    syncPushTimer = setTimeout(() => {
+      syncPushTimer = null;
+      pushToSheet({ silent: true });
+    }, 500);
+  }
+
+  async function pushToSheet(options = {}) {
+    const { silent = false } = options;
+    if (!SHEET_SYNC_URL) return false;
+    if (syncPushTimer) {
+      clearTimeout(syncPushTimer);
+      syncPushTimer = null;
+    }
+
+    const run = async () => {
+      setSyncStatus('syncing', 'Menyimpan ke Sheet...');
+      try {
+        const res = await fetch(SHEET_SYNC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            vessels: state.vessels,
+            items: state.items,
+            overrides: state.overrides
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error((data && data.error) || 'Gagal menyimpan ke Google Sheet');
+        }
+        setSyncStatus('synced', null, data.updatedAt || new Date().toISOString());
+        if (!silent) {
+          showToast('Data berhasil dikirim & disinkronkan ke Google Sheet.');
+        }
+        return true;
+      } catch (err) {
+        setSyncStatus('error');
+        if (!silent) {
+          showToast(`Gagal kirim ke Google Sheet: ${err.message || 'koneksi bermasalah'}`);
+        }
+        return false;
+      }
+    };
+
+    activeSyncPromise = (activeSyncPromise || Promise.resolve()).then(run, run);
+    return activeSyncPromise;
   }
 
   function hasCustomChanges() {
@@ -1485,6 +1629,16 @@
     });
 
     // Topbar & menu actions
+    document.getElementById('syncStatusBtn').addEventListener('click', () => pullFromSheet({ silent: false }));
+    document.getElementById('pullSheetBtn').addEventListener('click', () => {
+      closeUtilityMenu();
+      pullFromSheet({ silent: false });
+    });
+    document.getElementById('pushSheetBtn').addEventListener('click', () => {
+      closeUtilityMenu();
+      pushToSheet({ silent: false });
+    });
+    document.getElementById('footerSyncSheetBtn').addEventListener('click', () => pullFromSheet({ silent: false }));
     document.getElementById('exportCsvBtn').addEventListener('click', () => { closeUtilityMenu(); exportCsv(); });
     document.getElementById('footerCsvBtn').addEventListener('click', exportCsv);
     document.getElementById('downloadAllIcsBtn').addEventListener('click', () => {
@@ -1692,6 +1846,9 @@
     if (TAB_TITLES[hashTab]) {
       switchTab(hashTab);
     }
+
+    // Tarik data terbaru dari Google Sheet di latar belakang
+    pullFromSheet({ silent: true });
   }
 
   document.addEventListener('DOMContentLoaded', init);

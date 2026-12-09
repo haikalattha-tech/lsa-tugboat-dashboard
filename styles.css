@@ -1335,6 +1335,60 @@ a:hover {
   gap: 10px;
 }
 
+/* Google Sheet Sync Status Pill */
+.intro-quick-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sync-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.sync-pill.synced .sync-dot {
+  background: var(--status-safe);
+}
+
+.sync-pill.syncing .sync-dot {
+  background: var(--accent);
+  animation: syncPulse 1s ease-in-out infinite;
+}
+
+.sync-pill.error .sync-dot {
+  background: var(--status-expired);
+}
+
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
 .link-btn {
   background: none;
   border: none;
