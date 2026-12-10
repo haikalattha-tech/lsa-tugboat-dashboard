@@ -1092,6 +1092,101 @@ a:hover {
   color: var(--text-muted);
 }
 
+/* Desktop Notification Panel */
+.notif-quick-btn.is-active {
+  border-color: var(--status-safe-border);
+  background: var(--status-safe-bg);
+  color: var(--status-safe);
+}
+
+.notif-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.notif-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.notif-panel-copy {
+  flex: 1;
+  min-width: 260px;
+}
+
+.notif-panel-copy h3 {
+  margin: 0 0 5px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.notif-panel-copy p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  max-width: 720px;
+}
+
+.notif-panel-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.notif-pref-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.82rem;
+}
+
+.notif-pref-title {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.notif-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.notif-check input {
+  accent-color: var(--primary);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.notif-summary-pill {
+  margin-left: auto;
+  font-size: 0.76rem;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  background: var(--bg-pill-track);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
 /* Reminders Tab */
 .reminder-hero {
   background: var(--bg-surface);

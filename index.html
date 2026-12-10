@@ -128,6 +128,10 @@
             <span class="sync-dot"></span>
             <span id="syncStatusText">Google Sheet</span>
           </button>
+          <button class="btn btn-outline btn-sm btn-pill notif-quick-btn" id="notifQuickBtn" title="Atur atau aktifkan notifikasi desktop untuk item kritis/expired/perhatian">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notifQuickLabel">Notif Desktop</span>
+          </button>
           <button class="btn btn-outline btn-sm btn-pill" data-goto-tab="pengingat">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             Apple / Google Calendar
@@ -290,8 +294,45 @@
         </div>
       </section>
 
-      <!-- TAB 4: JADWAL PENGINGAT GOOGLE CALENDAR & APPLE CALENDAR -->
+      <!-- TAB 4: JADWAL PENGINGAT & NOTIFIKASI DESKTOP -->
       <section class="tab-panel" id="panel-pengingat" role="tabpanel" aria-labelledby="tab-pengingat" hidden>
+        <!-- Desktop Notification Control Card -->
+        <div class="notif-panel" id="desktopNotifPanel">
+          <div class="notif-panel-head">
+            <div class="notif-panel-copy">
+              <div class="reminder-eyebrow">Notifikasi Laptop / Browser (Real-Time)</div>
+              <h3>Notifikasi Desktop Item Kedaluwarsa, Kritis &amp; Perhatian</h3>
+              <p>
+                Aktifkan agar browser langsung mengirim banner notifikasi ke pojok kanan atas laptop Anda setiap kali ada peralatan LSA yang masuk kategori pilihan di bawah (termasuk setelah sinkronisasi Google Sheet).
+              </p>
+            </div>
+            <div class="notif-panel-controls">
+              <span class="status-pill warning" id="notifPermissionBadge">Belum Aktif</span>
+              <div class="header-btn-group">
+                <button class="btn btn-primary btn-sm btn-pill" id="enableNotifBtn">Aktifkan Notifikasi</button>
+                <button class="btn btn-outline btn-sm btn-pill" id="testNotifBtn">Tes Notifikasi</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="notif-pref-row">
+            <span class="notif-pref-title">Kirim notifikasi untuk status:</span>
+            <label class="notif-check">
+              <input type="checkbox" id="notifCheckExpired" checked />
+              <span class="dot expired"></span> Kedaluwarsa
+            </label>
+            <label class="notif-check">
+              <input type="checkbox" id="notifCheckCritical" checked />
+              <span class="dot critical"></span> Kritis (&le; 2 Bln)
+            </label>
+            <label class="notif-check">
+              <input type="checkbox" id="notifCheckWarning" checked />
+              <span class="dot warning"></span> Perhatian (&le; 6 Bln)
+            </label>
+            <span class="notif-summary-pill" id="notifSummaryText">Memeriksa status armada...</span>
+          </div>
+        </div>
+
         <div class="reminder-hero">
           <div class="reminder-hero-content">
             <div class="reminder-eyebrow">Pengingat Otomatis H-2 Bulan &bull; 09:00 WIB</div>

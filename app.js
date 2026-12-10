@@ -11,6 +11,7 @@
   const LEGACY_STORAGE_KEY = 'lsa_tugboat_dashboard_v1';
   const THEME_KEY = 'lsa_tugboat_theme_v1';
   const SYNC_META_KEY = 'lsa_tugboat_sync_meta_v1';
+  const NOTIF_PREFS_KEY = 'lsa_tugboat_notif_prefs_v1';
   const SHEET_SYNC_URL = 'https://script.google.com/macros/s/AKfycbwkm99wpISEYHDt1zmatEcEw2BhmZB7NjQHhYDMOV66_yruKKvDs1Tn2fct4VIIin7T/exec';
 
   const MONTHS_ID = [
@@ -335,6 +336,7 @@
         state.overrides = data.overrides && typeof data.overrides === 'object' ? data.overrides : {};
         saveState({ skipSync: true });
         renderAll();
+        maybeAutoNotifyDesktop();
       }
 
       setSyncStatus('synced', null, data.updatedAt || new Date().toISOString());
@@ -440,19 +442,45 @@
   }
 
   function getAllReminders() {
-    const list = CALENDAR_REMINDERS.map((r) => ({ ...r, isCustom: false }));
-    const coveredItemIds = new Set(CALENDAR_REMINDERS.flatMap((r) => r.itemIds));
+    const list = [];
+    const coveredItemIds = new Set();
+
+    CALENDAR_REMINDERS.forEach((baseRem) => {
+      const presentItems = baseRem.itemIds.map(getItemById).filter(Boolean);
+      presentItems.forEach((it) => coveredItemIds.add(it.id));
+      if (presentItems.length === 0) return;
+
+      // Dynamically recalculate H-2 month date from earliest actual expiry across vessels
+      const summaries = presentItems.map(getItemFleetSummary);
+      const earliestEntry = summaries
+        .map((s) => s.earliest)
+        .sort((a, b) => a.status.diffDays - b.status.diffDays)[0];
+
+      const dynH2 = computeHMinus2Date(earliestEntry.rec.expiryMonth, earliestEntry.rec.expiryYear);
+      const dynTargetLabel = formatMonthYear(earliestEntry.rec.expiryMonth, earliestEntry.rec.expiryYear);
+
+      list.push({
+        ...baseRem,
+        reminderDate: dynH2.label,
+        reminderIso: dynH2.iso,
+        targetExpiryLabel: dynTargetLabel,
+        isCustom: false
+      });
+    });
 
     state.items.forEach((item) => {
       if (!coveredItemIds.has(item.id)) {
-        const h2 = computeHMinus2Date(item.expiryMonth, item.expiryYear);
+        const summary = getItemFleetSummary(item);
+        const expMonth = summary.earliest.rec.expiryMonth;
+        const expYear = summary.earliest.rec.expiryYear;
+        const h2 = computeHMinus2Date(expMonth, expYear);
         list.push({
           id: `rem-custom-${item.id}`,
           title: item.name,
           reminderDate: h2.label,
           reminderIso: h2.iso,
           timeLabel: '09:00 WIB (H-2 Bulan)',
-          targetExpiryLabel: formatMonthYear(item.expiryMonth, item.expiryYear),
+          targetExpiryLabel: formatMonthYear(expMonth, expYear),
           itemIds: [item.id],
           description: `Pengingat pengadaan / penggantian ${item.name} (${item.qtyPerVessel} ${item.unit}/kapal) untuk seluruh ${state.vessels.length} kapal armada.`,
           calendarUrl: item.customCalendarUrl || '',
@@ -462,6 +490,244 @@
     });
 
     return list.sort((a, b) => a.reminderIso.localeCompare(b.reminderIso));
+  }
+
+  // --- Browser Desktop Notifications (Web Notifications API) ---
+  let notifPrefs = {
+    enabled: false,
+    expired: true,
+    critical: true,
+    warning: true,
+    lastSentDay: '',
+    lastSignature: ''
+  };
+
+  function loadNotifPrefs() {
+    try {
+      const raw = localStorage.getItem(NOTIF_PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          notifPrefs = { ...notifPrefs, ...parsed };
+        }
+      }
+    } catch {
+      // Keep default prefs
+    }
+  }
+
+  function saveNotifPrefs() {
+    try {
+      localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(notifPrefs));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function computeAlertStats() {
+    const expiredItems = new Set();
+    const criticalItems = new Set();
+    const warningItems = new Set();
+    let expiredUnits = 0;
+    let criticalUnits = 0;
+    let warningUnits = 0;
+
+    state.vessels.forEach((v) => {
+      state.items.forEach((item) => {
+        const rec = getVesselRecord(v.id, item.id);
+        const st = getStatusInfo(rec.expiryMonth, rec.expiryYear);
+        if (st.code === 'expired') {
+          expiredItems.add(item.name);
+          expiredUnits += rec.qtyPerVessel;
+        } else if (st.code === 'critical') {
+          criticalItems.add(item.name);
+          criticalUnits += rec.qtyPerVessel;
+        } else if (st.code === 'warning') {
+          warningItems.add(item.name);
+          warningUnits += rec.qtyPerVessel;
+        }
+      });
+    });
+
+    return {
+      expired: { count: expiredItems.size, units: expiredUnits, names: [...expiredItems] },
+      critical: { count: criticalItems.size, units: criticalUnits, names: [...criticalItems] },
+      warning: { count: warningItems.size, units: warningUnits, names: [...warningItems] }
+    };
+  }
+
+  function renderNotifUI() {
+    const badge = document.getElementById('notifPermissionBadge');
+    const enableBtn = document.getElementById('enableNotifBtn');
+    const quickBtn = document.getElementById('notifQuickBtn');
+    const quickLabel = document.getElementById('notifQuickLabel');
+    const summaryEl = document.getElementById('notifSummaryText');
+    const chkExp = document.getElementById('notifCheckExpired');
+    const chkCrit = document.getElementById('notifCheckCritical');
+    const chkWarn = document.getElementById('notifCheckWarning');
+
+    if (chkExp) chkExp.checked = notifPrefs.expired;
+    if (chkCrit) chkCrit.checked = notifPrefs.critical;
+    if (chkWarn) chkWarn.checked = notifPrefs.warning;
+
+    const stats = computeAlertStats();
+    if (summaryEl) {
+      summaryEl.textContent = `Saat ini: ${stats.expired.count} Kedaluwarsa · ${stats.critical.count} Kritis · ${stats.warning.count} Perhatian`;
+    }
+
+    const supported = typeof window !== 'undefined' && 'Notification' in window;
+    const perm = supported ? Notification.permission : 'unsupported';
+
+    if (!badge || !enableBtn || !quickBtn || !quickLabel) return;
+
+    if (!supported) {
+      badge.className = 'status-pill expired';
+      badge.textContent = 'Browser Tidak Mendukung';
+      enableBtn.disabled = true;
+      quickBtn.classList.remove('is-active');
+      quickLabel.textContent = 'Notif Tidak Tersedia';
+    } else if (perm === 'denied') {
+      badge.className = 'status-pill expired';
+      badge.textContent = 'Diblokir Browser';
+      enableBtn.textContent = 'Izinkan di Pengaturan Browser';
+      quickBtn.classList.remove('is-active');
+      quickLabel.textContent = 'Notif Diblokir';
+    } else if (perm === 'granted' && notifPrefs.enabled) {
+      badge.className = 'status-pill safe';
+      badge.textContent = 'Notifikasi Aktif';
+      enableBtn.textContent = 'Nonaktifkan';
+      quickBtn.classList.add('is-active');
+      quickLabel.textContent = 'Notif Aktif';
+    } else {
+      badge.className = 'status-pill warning';
+      badge.textContent = 'Belum Aktif';
+      enableBtn.textContent = 'Aktifkan Notifikasi';
+      quickBtn.classList.remove('is-active');
+      quickLabel.textContent = 'Notif Desktop';
+    }
+  }
+
+  function buildDesktopAlertPayload(forceAll = false) {
+    const stats = computeAlertStats();
+    const parts = [];
+    const itemNames = [];
+
+    if ((forceAll || notifPrefs.expired) && stats.expired.count > 0) {
+      parts.push(`${stats.expired.count} Kedaluwarsa (${stats.expired.units} pcs)`);
+      itemNames.push(...stats.expired.names);
+    }
+    if ((forceAll || notifPrefs.critical) && stats.critical.count > 0) {
+      parts.push(`${stats.critical.count} Kritis ≤2 Bln (${stats.critical.units} pcs)`);
+      itemNames.push(...stats.critical.names);
+    }
+    if ((forceAll || notifPrefs.warning) && stats.warning.count > 0) {
+      parts.push(`${stats.warning.count} Perhatian ≤6 Bln (${stats.warning.units} pcs)`);
+      itemNames.push(...stats.warning.names);
+    }
+
+    const uniqueNames = [...new Set(itemNames)];
+    if (parts.length === 0) {
+      return {
+        hasAlerts: false,
+        title: 'Dashboard LSA Tugboat — Status Aman',
+        body: `Seluruh ${state.items.length} item LSA di ${state.vessels.length} kapal tidak masuk kategori peringatan saat ini.`,
+        signature: 'safe'
+      };
+    }
+
+    const preview = uniqueNames.slice(0, 4).join(', ') + (uniqueNames.length > 4 ? `, +${uniqueNames.length - 4} lainnya` : '');
+    return {
+      hasAlerts: true,
+      title: `Peringatan LSA Tugboat (${parts.join(' · ')})`,
+      body: `Item terdampak: ${preview}. Klik untuk membuka dashboard.`,
+      signature: `${parts.join('|')}|${uniqueNames.join(',')}`
+    };
+  }
+
+  function sendDesktopNotification(options = {}) {
+    const { isTest = false } = options;
+    if (!('Notification' in window)) {
+      showToast('Browser ini tidak mendukung Notifikasi Desktop.');
+      return false;
+    }
+    if (Notification.permission !== 'granted') {
+      showToast('Izinkan Notifikasi Desktop terlebih dahulu.');
+      return false;
+    }
+
+    const payload = buildDesktopAlertPayload(isTest);
+    if (!isTest && !payload.hasAlerts) return false;
+
+    try {
+      const notif = new Notification(payload.title, {
+        body: payload.body,
+        tag: isTest ? `lsa-test-${Date.now()}` : 'lsa-tugboat-daily-alert',
+        requireInteraction: false
+      });
+      notif.onclick = () => {
+        window.focus();
+        switchTab('ringkasan');
+        notif.close();
+      };
+      if (!isTest) {
+        notifPrefs.lastSentDay = new Date().toISOString().slice(0, 10);
+        notifPrefs.lastSignature = payload.signature;
+        saveNotifPrefs();
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function maybeAutoNotifyDesktop() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted' || !notifPrefs.enabled) return;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const payload = buildDesktopAlertPayload(false);
+    if (!payload.hasAlerts) return;
+
+    // Notify once per day, or again if alert list changed
+    if (notifPrefs.lastSentDay !== today || notifPrefs.lastSignature !== payload.signature) {
+      sendDesktopNotification({ isTest: false });
+    }
+  }
+
+  async function toggleDesktopNotifications() {
+    if (!('Notification' in window)) {
+      showToast('Browser Anda belum mendukung Web Notifications.');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      showToast('Notifikasi diblokir browser. Buka Pengaturan Situs (ikon gembok di URL) lalu ubah Notifications ke Allow.');
+      renderNotifUI();
+      return;
+    }
+    if (Notification.permission === 'granted' && notifPrefs.enabled) {
+      notifPrefs.enabled = false;
+      saveNotifPrefs();
+      renderNotifUI();
+      showToast('Notifikasi Desktop dinonaktifkan.');
+      return;
+    }
+
+    const result = Notification.permission === 'granted'
+      ? 'granted'
+      : await Notification.requestPermission();
+
+    if (result === 'granted') {
+      notifPrefs.enabled = true;
+      saveNotifPrefs();
+      renderNotifUI();
+      sendDesktopNotification({ isTest: true });
+      showToast('Notifikasi Desktop aktif! Banner uji coba telah dikirim ke laptop Anda.');
+    } else {
+      notifPrefs.enabled = false;
+      saveNotifPrefs();
+      renderNotifUI();
+      showToast('Izin notifikasi belum disetujui.');
+    }
   }
 
   // --- RFC 5545 Apple Calendar (.ics) Generator ---
@@ -1220,6 +1486,7 @@
     renderArmada();
     renderKatalog();
     renderPengingat();
+    renderNotifUI();
   }
 
   // --- Modals ---
@@ -1823,6 +2090,42 @@
       showToast(`${item.name} untuk ${state.vessels.length} kapal diperbarui ke ${formatMonthYear(month, year)}.`);
     });
 
+    // Desktop Notification controls
+    document.getElementById('notifQuickBtn').addEventListener('click', () => {
+      if ('Notification' in window && Notification.permission === 'granted' && notifPrefs.enabled) {
+        switchTab('pengingat');
+      } else {
+        toggleDesktopNotifications();
+      }
+    });
+    document.getElementById('enableNotifBtn').addEventListener('click', toggleDesktopNotifications);
+    document.getElementById('testNotifBtn').addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        showToast('Browser ini tidak mendukung Notifikasi Desktop.');
+        return;
+      }
+      if (Notification.permission === 'default') {
+        const res = await Notification.requestPermission();
+        if (res === 'granted') {
+          notifPrefs.enabled = true;
+          saveNotifPrefs();
+          renderNotifUI();
+        }
+      }
+      if (sendDesktopNotification({ isTest: true })) {
+        showToast('Notifikasi uji coba dikirim ke pojok kanan atas layar laptop Anda.');
+      }
+    });
+    ['notifCheckExpired', 'notifCheckCritical', 'notifCheckWarning'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', () => {
+        notifPrefs.expired = document.getElementById('notifCheckExpired').checked;
+        notifPrefs.critical = document.getElementById('notifCheckCritical').checked;
+        notifPrefs.warning = document.getElementById('notifCheckWarning').checked;
+        saveNotifPrefs();
+        renderNotifUI();
+      });
+    });
+
     // Keyboard Escape to close modals & menu
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -1838,6 +2141,7 @@
   // --- Bootstrap ---
   function init() {
     initTheme();
+    loadNotifPrefs();
     loadState();
     bindEvents();
     renderAll();
@@ -1849,6 +2153,7 @@
 
     // Tarik data terbaru dari Google Sheet di latar belakang
     pullFromSheet({ silent: true });
+    maybeAutoNotifyDesktop();
   }
 
   document.addEventListener('DOMContentLoaded', init);
