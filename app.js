@@ -607,40 +607,64 @@
     }
   }
 
+  function getCurrentScheduleSlot(now = new Date()) {
+    const day = now.toISOString().slice(0, 10);
+    const hour = now.getHours();
+    if (hour >= 6 && hour < 12) return `${day}-pagi`;
+    if (hour >= 12 && hour < 18) return `${day}-siang`;
+    return `${day}-malam`;
+  }
+
+  function buildPerVesselAlerts(includeAllIfNone = false) {
+    const alerts = [];
+
+    state.vessels.forEach((v) => {
+      const matched = [];
+      let expCnt = 0;
+      let critCnt = 0;
+      let warnCnt = 0;
+
+      state.items.forEach((item) => {
+        const rec = getVesselRecord(v.id, item.id);
+        const st = getStatusInfo(rec.expiryMonth, rec.expiryYear);
+
+        if (st.code === 'expired' && (includeAllIfNone || notifPrefs.expired)) {
+          expCnt += 1;
+          matched.push(`${item.name} (Exp ${formatMonthYear(rec.expiryMonth, rec.expiryYear, true)})`);
+        } else if (st.code === 'critical' && (includeAllIfNone || notifPrefs.critical)) {
+          critCnt += 1;
+          matched.push(`${item.name} (Kritis ${formatMonthYear(rec.expiryMonth, rec.expiryYear, true)})`);
+        } else if (st.code === 'warning' && (includeAllIfNone || notifPrefs.warning)) {
+          warnCnt += 1;
+          matched.push(`${item.name} (Perhatian ${formatMonthYear(rec.expiryMonth, rec.expiryYear, true)})`);
+        }
+      });
+
+      if (matched.length > 0) {
+        const badges = [];
+        if (expCnt > 0) badges.push(`${expCnt} Kedaluwarsa`);
+        if (critCnt > 0) badges.push(`${critCnt} Kritis`);
+        if (warnCnt > 0) badges.push(`${warnCnt} Perhatian`);
+
+        const preview = matched.slice(0, 3).join(', ') + (matched.length > 3 ? `, +${matched.length - 3} lainnya` : '');
+        alerts.push({
+          vesselId: v.id,
+          vesselName: v.name,
+          title: `${v.name} — ${badges.join(', ')}`,
+          body: preview
+        });
+      }
+    });
+
+    return alerts;
+  }
+
   function buildDesktopAlertPayload(forceAll = false) {
-    const stats = computeAlertStats();
-    const parts = [];
-    const itemNames = [];
-
-    if ((forceAll || notifPrefs.expired) && stats.expired.count > 0) {
-      parts.push(`${stats.expired.count} Kedaluwarsa (${stats.expired.units} pcs)`);
-      itemNames.push(...stats.expired.names);
-    }
-    if ((forceAll || notifPrefs.critical) && stats.critical.count > 0) {
-      parts.push(`${stats.critical.count} Kritis ≤2 Bln (${stats.critical.units} pcs)`);
-      itemNames.push(...stats.critical.names);
-    }
-    if ((forceAll || notifPrefs.warning) && stats.warning.count > 0) {
-      parts.push(`${stats.warning.count} Perhatian ≤6 Bln (${stats.warning.units} pcs)`);
-      itemNames.push(...stats.warning.names);
-    }
-
-    const uniqueNames = [...new Set(itemNames)];
-    if (parts.length === 0) {
-      return {
-        hasAlerts: false,
-        title: 'Dashboard LSA Tugboat — Status Aman',
-        body: `Seluruh ${state.items.length} item LSA di ${state.vessels.length} kapal tidak masuk kategori peringatan saat ini.`,
-        signature: 'safe'
-      };
-    }
-
-    const preview = uniqueNames.slice(0, 4).join(', ') + (uniqueNames.length > 4 ? `, +${uniqueNames.length - 4} lainnya` : '');
+    const vesselAlerts = buildPerVesselAlerts(forceAll);
     return {
-      hasAlerts: true,
-      title: `Peringatan LSA Tugboat (${parts.join(' · ')})`,
-      body: `Item terdampak: ${preview}. Klik untuk membuka dashboard.`,
-      signature: `${parts.join('|')}|${uniqueNames.join(',')}`
+      hasAlerts: vesselAlerts.length > 0,
+      vesselAlerts,
+      signature: vesselAlerts.map((a) => `${a.vesselId}:${a.title}`).join('|') || 'safe'
     };
   }
 
@@ -656,21 +680,38 @@
     }
 
     const payload = buildDesktopAlertPayload(isTest);
-    if (!isTest && !payload.hasAlerts) return false;
+    if (!payload.hasAlerts) {
+      if (isTest) {
+        const safeNotif = new Notification('Dashboard LSA Tugboat — Semua Kapal Aman', {
+          body: `Seluruh ${state.vessels.length} kapal tidak memiliki item Kedaluwarsa, Kritis, atau Perhatian.`,
+          tag: `lsa-safe-${Date.now()}`
+        });
+        safeNotif.onclick = () => { window.focus(); safeNotif.close(); };
+        return true;
+      }
+      return false;
+    }
 
     try {
-      const notif = new Notification(payload.title, {
-        body: payload.body,
-        tag: isTest ? `lsa-test-${Date.now()}` : 'lsa-tugboat-daily-alert',
-        requireInteraction: false
+      const slot = getCurrentScheduleSlot();
+      payload.vesselAlerts.forEach((alert, idx) => {
+        setTimeout(() => {
+          const notif = new Notification(alert.title, {
+            body: alert.body,
+            tag: isTest ? `lsa-test-${alert.vesselId}-${Date.now()}` : `lsa-${slot}-${alert.vesselId}`,
+            requireInteraction: false
+          });
+          notif.onclick = () => {
+            window.focus();
+            switchTab('armada');
+            openVesselModal(alert.vesselId);
+            notif.close();
+          };
+        }, idx * 250);
       });
-      notif.onclick = () => {
-        window.focus();
-        switchTab('ringkasan');
-        notif.close();
-      };
+
       if (!isTest) {
-        notifPrefs.lastSentDay = new Date().toISOString().slice(0, 10);
+        notifPrefs.lastSentDay = slot;
         notifPrefs.lastSignature = payload.signature;
         saveNotifPrefs();
       }
@@ -684,12 +725,16 @@
     if (!('Notification' in window)) return;
     if (Notification.permission !== 'granted' || !notifPrefs.enabled) return;
 
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const hour = now.getHours();
+    // Only auto-notify during Pagi (06:00-11:59) and Siang (12:00-17:59)
+    if (hour < 6 || hour >= 18) return;
+
+    const slot = getCurrentScheduleSlot(now);
     const payload = buildDesktopAlertPayload(false);
     if (!payload.hasAlerts) return;
 
-    // Notify once per day, or again if alert list changed
-    if (notifPrefs.lastSentDay !== today || notifPrefs.lastSignature !== payload.signature) {
+    if (notifPrefs.lastSentDay !== slot || notifPrefs.lastSignature !== payload.signature) {
       sendDesktopNotification({ isTest: false });
     }
   }
@@ -2154,6 +2199,8 @@
     // Tarik data terbaru dari Google Sheet di latar belakang
     pullFromSheet({ silent: true });
     maybeAutoNotifyDesktop();
+    // Cek ulang setiap 15 menit untuk jadwal Pagi & Siang
+    setInterval(maybeAutoNotifyDesktop, 15 * 60 * 1000);
   }
 
   document.addEventListener('DOMContentLoaded', init);
