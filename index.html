@@ -170,6 +170,7 @@
                     <th class="num">Total Armada</th>
                     <th>Masa Berlaku</th>
                     <th>Status</th>
+                    <th>PR &amp; Pengiriman</th>
                     <th>Pengingat H-2 Bln</th>
                   </tr>
                 </thead>
@@ -282,6 +283,7 @@
                     <th class="num" id="catalogTotalColHead">Total 10 Kapal</th>
                     <th>Masa Berlaku</th>
                     <th>Status</th>
+                    <th>PR &amp; Pengiriman</th>
                     <th>Pengingat H-2 Bln</th>
                     <th class="actions-col">Aksi</th>
                   </tr>
@@ -550,6 +552,57 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline btn-pill" id="cancelBulkModal">Batal</button>
           <button type="submit" class="btn btn-primary btn-pill" id="bulkSubmitBtn">Terapkan ke Semua Kapal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Update PR & Delivery Modal -->
+  <div class="modal-overlay" id="procurementModal" role="dialog" aria-modal="true" aria-labelledby="procurementModalTitle" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">Tindak Lanjut Item LSA</span>
+          <h3 class="modal-title" id="procurementModalTitle">PR &amp; Progress Pengiriman</h3>
+        </div>
+        <button class="modal-close" id="closeProcurementModal" aria-label="Tutup modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="procurementForm">
+        <div class="modal-body">
+          <input type="hidden" id="procItemId" />
+          <p class="form-hint" id="procItemDesc"></p>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="procPrNumber">Nomor PR (Purchase Requisition)</label>
+              <input type="text" id="procPrNumber" placeholder="Contoh: PR/LSA/2026/001" maxlength="50" />
+            </div>
+            <div class="form-group">
+              <label for="procStatus">Progress Pengiriman</label>
+              <select id="procStatus" required>
+                <option value="none">Belum Diproses</option>
+                <option value="pr">PR Dibuat</option>
+                <option value="po">PO Terbit</option>
+                <option value="shipping">Dalam Pengiriman</option>
+                <option value="arrived">Tiba di Kapal / Selesai</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="procEta">Estimasi Tiba / No. Resi (Opsional)</label>
+              <input type="text" id="procEta" placeholder="Contoh: ETA 18 Des 2026" maxlength="50" />
+            </div>
+            <div class="form-group">
+              <label for="procNote">Catatan (Opsional)</label>
+              <input type="text" id="procNote" placeholder="Contoh: Via ekspedisi laut" maxlength="100" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline btn-pill" id="cancelProcurementModal">Batal</button>
+          <button type="submit" class="btn btn-primary btn-pill" id="procSubmitBtn">Terapkan ke Semua Kapal</button>
         </div>
       </form>
     </div>

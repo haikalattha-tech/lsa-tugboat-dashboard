@@ -910,6 +910,14 @@
     return state.vessels.find((v) => v.id === vesselId) || null;
   }
 
+  const PROC_STATUS_LABELS = {
+    none: 'Belum Diproses',
+    pr: 'PR Dibuat',
+    po: 'PO Terbit',
+    shipping: 'Dalam Pengiriman',
+    arrived: 'Tiba di Kapal'
+  };
+
   function getVesselRecord(vesselId, itemId) {
     const base = getItemById(itemId);
     const custom = state.overrides?.[vesselId]?.[itemId];
@@ -918,7 +926,10 @@
       qtyPerVessel: custom?.qtyPerVessel ?? base.qtyPerVessel,
       expiryMonth: custom?.expiryMonth ?? base.expiryMonth,
       expiryYear: custom?.expiryYear ?? base.expiryYear,
-      note: custom?.note ?? ''
+      note: custom?.note ?? '',
+      prNumber: custom?.prNumber ?? '',
+      procStatus: custom?.procStatus ?? 'none',
+      procEta: custom?.procEta ?? ''
     };
   }
 
@@ -1176,15 +1187,20 @@
       .sort((a, b) => a.earliest.status.diffDays - b.earliest.status.diffDays);
 
     document.getElementById('expiryTimelineList').innerHTML = summaries.length === 0
-      ? '<tr><td colspan="7"><div class="empty-state">Belum ada item LSA. Klik <strong>+ Tambah LSA</strong> untuk menambahkan peralatan.</div></td></tr>'
+      ? '<tr><td colspan="8"><div class="empty-state">Belum ada item LSA. Klik <strong>+ Tambah LSA</strong> untuk menambahkan peralatan.</div></td></tr>'
       : summaries.map((s) => {
-          const { item, totalQty, earliest, isUniform, worstCode } = s;
+          const { item, totalQty, earliest, isUniform, worstCode, records } = s;
           const reminder = getReminderForItem(item);
           const st = earliest.status;
 
           const expLabel = isUniform
             ? formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear)
             : `Mulai ${formatMonthYear(earliest.rec.expiryMonth, earliest.rec.expiryYear, true)}`;
+
+          const activeProc = records.find((r) => r.rec.procStatus && r.rec.procStatus !== 'none')?.rec || earliest.rec;
+          const procStatus = activeProc.procStatus || 'none';
+          const procLabel = PROC_STATUS_LABELS[procStatus] || 'Belum Diproses';
+          const prMeta = [activeProc.prNumber, activeProc.procEta].filter(Boolean).join(' · ');
 
           return `
             <tr>
@@ -1200,6 +1216,12 @@
                 <div style="font-size:0.74rem;color:var(--text-muted)">${escapeHtml(st.countdownText)}</div>
               </td>
               <td><span class="status-pill ${worstCode}">${escapeHtml(st.label)}</span></td>
+              <td>
+                <button class="proc-pill ${procStatus}" data-open-proc="${escapeHtml(item.id)}" title="Klik untuk atur No. PR &amp; progress pengiriman">
+                  ${escapeHtml(procLabel)}
+                </button>
+                ${prMeta ? `<div class="proc-sub mono">${escapeHtml(prMeta)}</div>` : ''}
+              </td>
               <td>
                 ${reminder ? `
                   <a class="gcal-link" href="${escapeHtml(reminder.calendarUrl)}" target="_blank" rel="noopener noreferrer">
@@ -1581,6 +1603,16 @@
               <div>
                 <span class="status-pill ${st.code}">${escapeHtml(st.label)}</span>
               </div>
+              <div class="proc-edit-group">
+                <select class="inline-select" data-field="procStatus" aria-label="Progress pengiriman ${escapeHtml(item.name)}">
+                  <option value="none" ${rec.procStatus === 'none' ? 'selected' : ''}>Belum Diproses</option>
+                  <option value="pr" ${rec.procStatus === 'pr' ? 'selected' : ''}>PR Dibuat</option>
+                  <option value="po" ${rec.procStatus === 'po' ? 'selected' : ''}>PO Terbit</option>
+                  <option value="shipping" ${rec.procStatus === 'shipping' ? 'selected' : ''}>Dalam Pengiriman</option>
+                  <option value="arrived" ${rec.procStatus === 'arrived' ? 'selected' : ''}>Tiba di Kapal</option>
+                </select>
+                <input type="text" class="inline-pr" data-field="prNumber" placeholder="No. PR..." value="${escapeHtml(rec.prNumber || '')}" aria-label="Nomor PR ${escapeHtml(item.name)}" />
+              </div>
               <div>
                 <button class="btn btn-sm btn-primary" data-save-row>Simpan</button>
               </div>
@@ -1645,6 +1677,30 @@
 
   function closeBulkModal() {
     document.getElementById('bulkModal').hidden = true;
+  }
+
+  function openProcurementModal(itemId) {
+    const item = getItemById(itemId);
+    if (!item) return;
+
+    const summary = getItemFleetSummary(item);
+    const active = summary.records.find((r) => r.rec.procStatus && r.rec.procStatus !== 'none')?.rec || summary.earliest.rec;
+
+    document.getElementById('procItemId').value = item.id;
+    document.getElementById('procurementModalTitle').textContent = `PR & Pengiriman: ${item.name}`;
+    document.getElementById('procItemDesc').textContent =
+      `Perbarui nomor PR dan progress pengiriman ${item.name} (${summary.totalQty} ${item.unit} untuk ${state.vessels.length} kapal).`;
+    document.getElementById('procPrNumber').value = active.prNumber || '';
+    document.getElementById('procStatus').value = active.procStatus || 'none';
+    document.getElementById('procEta').value = active.procEta || '';
+    document.getElementById('procNote').value = active.note || '';
+    document.getElementById('procSubmitBtn').textContent = `Terapkan ke ${state.vessels.length} Kapal`;
+
+    document.getElementById('procurementModal').hidden = false;
+  }
+
+  function closeProcurementModal() {
+    document.getElementById('procurementModal').hidden = true;
   }
 
   // --- Navigation ---
@@ -1842,6 +1898,12 @@
         return;
       }
 
+      const procBtn = e.target.closest('[data-open-proc]');
+      if (procBtn) {
+        openProcurementModal(procBtn.dataset.openProc);
+        return;
+      }
+
       const deleteItemBtn = e.target.closest('[data-delete-item]');
       if (deleteItemBtn) {
         const itemId = deleteItemBtn.dataset.deleteItem;
@@ -1873,6 +1935,8 @@
         const qty = Number(row.querySelector('[data-field="qty"]').value);
         const month = Number(row.querySelector('[data-field="month"]').value);
         const year = Number(row.querySelector('[data-field="year"]').value);
+        const procStatus = row.querySelector('[data-field="procStatus"]')?.value || 'none';
+        const prNumber = row.querySelector('[data-field="prNumber"]')?.value.trim() || '';
 
         if (Number.isNaN(qty) || qty < 0 || qty > 999) {
           showToast('Masukkan jumlah qty yang valid (0–999).');
@@ -1884,7 +1948,15 @@
         }
 
         if (!state.overrides[vesselId]) state.overrides[vesselId] = {};
-        state.overrides[vesselId][itemId] = { qtyPerVessel: qty, expiryMonth: month, expiryYear: year };
+        const prev = state.overrides[vesselId][itemId] || {};
+        state.overrides[vesselId][itemId] = {
+          ...prev,
+          qtyPerVessel: qty,
+          expiryMonth: month,
+          expiryYear: year,
+          procStatus,
+          prNumber
+        };
         saveState();
         renderAll();
         openVesselModal(vesselId);
@@ -2104,6 +2176,39 @@
       if (e.target.id === 'bulkModal') closeBulkModal();
     });
 
+    document.getElementById('closeProcurementModal').addEventListener('click', closeProcurementModal);
+    document.getElementById('cancelProcurementModal').addEventListener('click', closeProcurementModal);
+    document.getElementById('procurementModal').addEventListener('click', (e) => {
+      if (e.target.id === 'procurementModal') closeProcurementModal();
+    });
+
+    document.getElementById('procurementForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const itemId = document.getElementById('procItemId').value;
+      const prNumber = document.getElementById('procPrNumber').value.trim();
+      const procStatus = document.getElementById('procStatus').value;
+      const procEta = document.getElementById('procEta').value.trim();
+      const note = document.getElementById('procNote').value.trim();
+
+      state.vessels.forEach((v) => {
+        if (!state.overrides[v.id]) state.overrides[v.id] = {};
+        const prev = state.overrides[v.id][itemId] || {};
+        state.overrides[v.id][itemId] = {
+          ...prev,
+          prNumber,
+          procStatus,
+          procEta,
+          note
+        };
+      });
+
+      saveState();
+      renderAll();
+      closeProcurementModal();
+      const item = getItemById(itemId);
+      showToast(`Progress ${item.name} diperbarui: ${PROC_STATUS_LABELS[procStatus]}${prNumber ? ` (${prNumber})` : ''}.`);
+    });
+
     // Bulk Update Form Submit
     document.getElementById('bulkUpdateForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -2178,6 +2283,7 @@
         closeAddVesselModal();
         closeAddItemModal();
         closeBulkModal();
+        closeProcurementModal();
         closeUtilityMenu();
       }
     });
